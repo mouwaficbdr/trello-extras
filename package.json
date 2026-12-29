@@ -27,7 +27,7 @@
     "test:integration": "vitest run --project integration",
     "build": "npm run build:stdio && npm run build:worker",
     "build:stdio": "tsc -p tsconfig.build.json",
-    "build:worker": "wrangler deploy --dry-run --outdir dist/worker",
+    "build:worker": "wrangler deploy --dry-run --outdir build/worker",
     "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run test:integration"
   },
   "dependencies": {
