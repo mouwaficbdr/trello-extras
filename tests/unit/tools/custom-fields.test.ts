@@ -39,10 +39,17 @@ describe('set_custom_field', () => {
   it.each([
     ['a text', 'client', 'Acme', TEXT, { value: { text: 'Acme' } }, '"Acme"'],
     ['a number', 'estimated hours', 3.5, NUMBER, { value: { number: '3.5' } }, '3.5'],
-    ['a number given as text', 'hours', ' 12 ', NUMBER, { value: { number: '12' } }, '12'],
+    [
+      'a number given as text',
+      'estimated hours',
+      ' 12 ',
+      NUMBER,
+      { value: { number: '12' } },
+      '12',
+    ],
     [
       'a long number without rounding it',
-      'hours',
+      'estimated hours',
       '12345678901234567890',
       NUMBER,
       { value: { number: '12345678901234567890' } },
@@ -96,17 +103,17 @@ describe('set_custom_field', () => {
   });
 
   it.each([
-    ['a word for a number', 'hours', 'three', 'needs a number'],
-    ['an empty text for a number', 'hours', ' ', 'needs a number'],
-    ['a hexadecimal number', 'hours', '0x10', 'needs a number'],
-    ['a number too large to write in full', 'hours', 1e30, 'needs a number'],
+    ['a word for a number', 'estimated hours', 'three', 'needs a number'],
+    ['an empty text for a number', 'estimated hours', ' ', 'needs a number'],
+    ['a hexadecimal number', 'estimated hours', '0x10', 'needs a number'],
+    ['a number too large to write in full', 'estimated hours', 1e30, 'needs a number'],
     [
       'part of the name of an option',
       'priority',
       'very',
       'matches none of: "High", "Low", "Very low"',
     ],
-    ['a yes for a number', 'hours', true, 'needs a number'],
+    ['a yes for a number', 'estimated hours', true, 'needs a number'],
     ['a vague date', 'signed on', 'next Friday', 'needs a date'],
     ['a day that does not exist', 'signed on', '2027-02-30', 'needs a date'],
     ['a time without an offset', 'signed on', '2027-01-15T09:00:00', 'needs a date'],
@@ -123,12 +130,23 @@ describe('set_custom_field', () => {
   });
 
   it('never guesses between two fields', async () => {
-    trello.customFields.set(BOARD, [NUMBER, { ...NUMBER, id: id(206), name: 'Real hours' }]);
+    trello.customFields.set(BOARD, [NUMBER, { ...NUMBER, id: id(206) }]);
 
-    const { text, isError } = await set('hours', 3);
+    const { text, isError } = await set('estimated hours', 3);
 
     expect(isError).toBe(true);
     expect(text).toContain('matches several');
+    expect(trello.writes).toEqual([]);
+  });
+
+  it('does not take part of a name for the field, even when only one is close', async () => {
+    const opposite = { ...CHECKBOX, name: 'Not approved' };
+    trello.customFields.set(BOARD, [opposite, TEXT]);
+
+    const { text, isError } = await set('approved', true);
+
+    expect(isError).toBe(true);
+    expect(text).toContain('"approved" matches none of: "Not approved", "Client"');
     expect(trello.writes).toEqual([]);
   });
 
