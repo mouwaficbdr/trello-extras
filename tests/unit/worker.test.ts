@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import worker from '../../src/worker.js';
 
-const KEY = 'k'.repeat(32);
+const KEY = 'abcdefghijklmnopqrstuvwxyz012345';
 const env = { MCP_ACCESS_KEY: KEY, TRELLO_API_KEY: 'key', TRELLO_TOKEN: 'token' };
 
 let logged: ReturnType<typeof vi.spyOn>;
@@ -40,8 +40,8 @@ describe('access key', () => {
     ['no key', {}],
     ['an empty bearer key', { authorization: 'Bearer ' }],
     ['a wrong key', { authorization: `Bearer ${'x'.repeat(32)}` }],
-    ['the start of the key', { authorization: `Bearer ${KEY.slice(1)}` }],
-    ['a longer key', { 'x-api-key': `${KEY}k` }],
+    ['the start of the key', { authorization: `Bearer ${KEY.slice(0, -1)}` }],
+    ['a longer key', { 'x-api-key': `${KEY}6` }],
     ['the key without its scheme', { authorization: KEY }],
   ])('answers 401 to %s', async (_name, headers) => {
     const response = await worker.fetch(listTools(headers), env);
