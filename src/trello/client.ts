@@ -16,7 +16,7 @@ const RETRY_DELAYS_MS = [2_000, 8_500];
 const MAX_TOTAL_WAIT_MS = 12_000;
 
 /** These routes also have a limit of their own, which no response header reports. */
-const SLOW_LIMIT_PATH = /^\/(?:members\/[^/]+|membersSearch|search)$/;
+const SLOW_LIMIT_PATH = /^\/(?:members\/[^/]+|search(?:\/members)?)$/;
 const SLOW_LIMIT_WINDOW_MS = 900_000;
 
 const MAX_DETAIL_LENGTH = 200;
@@ -255,7 +255,8 @@ function requiredWait(
   retryAfter: number | undefined;
   window: number | undefined;
 } {
-  const seconds = Number(headers.get('retry-after') ?? Number.NaN);
+  const seconds = Number(headers.get('retry-after'));
+  const retryAfter = seconds > 0 ? seconds * 1000 : undefined;
   let window: number | undefined;
   headers.forEach((value, name) => {
     const limit = /^(x-rate-limit-.+)-remaining$/.exec(name)?.[1];
@@ -263,8 +264,9 @@ function requiredWait(
     const interval = Number(headers.get(`${limit}-interval-ms`));
     if (interval > (window ?? 0)) window = interval;
   });
-  if (window === undefined && SLOW_LIMIT_PATH.test(path)) window = SLOW_LIMIT_WINDOW_MS;
-  return { retryAfter: seconds > 0 ? seconds * 1000 : undefined, window };
+  if (window === undefined && retryAfter === undefined && SLOW_LIMIT_PATH.test(path))
+    window = SLOW_LIMIT_WINDOW_MS;
+  return { retryAfter, window };
 }
 
 function rateLimited(wait: number | undefined): TrelloError {
