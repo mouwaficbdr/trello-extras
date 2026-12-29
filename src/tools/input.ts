@@ -26,3 +26,7 @@ export function toolInput<Input, Output>(
     },
   };
 }
+
+/** What a tool receives once its input is validated. */
+export type InputOf<Schema> =
+  Schema extends StandardSchemaWithJSON<unknown, infer Output> ? Output : never;

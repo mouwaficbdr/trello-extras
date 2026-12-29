@@ -40,6 +40,7 @@ test('describes every tool to the client', async () => {
     'restore',
     'list_notifications',
     'mark_notifications_read',
+    'set_custom_field',
   ]);
   for (const { title, description, annotations } of tools) {
     expect(title).toBeTruthy();

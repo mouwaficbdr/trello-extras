@@ -23,19 +23,21 @@ import {
   settle,
   unique,
 } from './batch.js';
+import {
+  type CardSummary,
+  cardsInput,
+  forEachCard,
+  labelOf,
+  MAX_READ_AND_CHANGED,
+  readCard,
+} from './card.js';
 import { toolInput } from './input.js';
-
-const cards = z
-  .array(z.string().min(1).max(500))
-  .min(1)
-  .max(50)
-  .describe('The cards: ARI, URL, short link or ID of each.');
 
 const people = z.array(z.string().min(1).max(200)).min(1).max(20);
 
 const assignInput = toolInput(
   z.object({
-    cards,
+    cards: cardsInput(MAX_READ_AND_CHANGED),
     members: people.describe(
       'The people to add. Each one by name as the user said it (first name, last name or both), by @username, by ARI or ID, or "me" for the user.',
     ),
@@ -44,7 +46,7 @@ const assignInput = toolInput(
 
 const unassignInput = toolInput(
   z.object({
-    cards,
+    cards: cardsInput(MAX_READ_AND_CHANGED),
     members: people.describe(
       'The people to remove. Each one by name as the user said it (first name, last name or both), by @username, by ARI or ID, or "me" for the user.',
     ),
@@ -89,10 +91,7 @@ export function registerMemberTools(server: McpServer, trello: TrelloClient): vo
 
 type Action = 'assign' | 'unassign';
 
-interface Card {
-  id: string;
-  name: string;
-  shortUrl: string;
+interface Card extends CardSummary {
   idBoard: string;
   board: { name: string };
   idMembers: string[];
@@ -126,20 +125,13 @@ async function changeMembers(
     cardReferences.length + (references.some(isMe) ? 1 : 0) + (needsBoards ? 1 : 0),
   );
 
-  // Two references may name one card.
-  const cards = new Map<string, Card>();
-  const reads = await mapConcurrently(cardReferences, async (reference) => ({
-    reference,
-    outcome: await batch.attempt(() => readCard(trello, reference, action)),
-  }));
-  for (const { reference, outcome } of reads) {
-    if ('value' in outcome) cards.set(outcome.value.id, outcome.value);
-    else failures.push({ what: `card ${JSON.stringify(reference)}`, error: outcome.error });
-  }
+  const cards = await forEachCard(cardReferences, batch, failures, (reference) =>
+    readMembers(trello, reference, action),
+  );
 
   const boards = new Map<string, Outcome<Member[]>>();
   if (needsBoards) {
-    await mapConcurrently(unique([...cards.values()].map((card) => card.idBoard)), async (id) => {
+    await mapConcurrently(unique(cards.map((card) => card.idBoard)), async (id) => {
       const read = () => trello.request<Member[]>('GET', path`/boards/${id}/members`);
       boards.set(id, await batch.attempt(read));
     });
@@ -150,7 +142,7 @@ async function changeMembers(
   // A name must mean one person across the whole call, so everyone is considered
   // together: "Alice" may be someone else on the next card.
   const everyone = new People();
-  for (const card of cards.values()) {
+  for (const card of cards) {
     const people = peopleAround(card);
     const place =
       action === 'assign' ? `board ${inline(card.board.name)}` : `card ${inline(card.name)}`;
@@ -165,8 +157,8 @@ async function changeMembers(
     );
   }
 
-  const plans = [...cards.values()].map((card): Plan => {
-    const label = `${inline(card.name)} (${card.shortUrl})`;
+  const plans = cards.map((card): Plan => {
+    const label = labelOf(card);
     const found = new Map<string, Member>();
     for (const [reference, outcome] of resolved) {
       const person =
@@ -273,14 +265,12 @@ function readMe(trello: TrelloClient): Promise<Member> {
   return trello.request('GET', '/members/me', { query: { fields: 'fullName,username' } });
 }
 
-function readCard(trello: TrelloClient, reference: string, action: Action): Promise<Card> {
-  return trello.request<Card>('GET', path`/cards/${parseId('card', reference)}`, {
-    query: {
-      fields: 'name,shortUrl,idBoard,idMembers',
-      board: true,
-      board_fields: 'name',
-      ...(action === 'unassign' && { members: true, member_fields: 'fullName,username' }),
-    },
+function readMembers(trello: TrelloClient, reference: string, action: Action): Promise<Card> {
+  return readCard<Card>(trello, reference, {
+    fields: 'name,shortUrl,idBoard,idMembers',
+    board: true,
+    board_fields: 'name',
+    ...(action === 'unassign' && { members: true, member_fields: 'fullName,username' }),
   });
 }
 
