@@ -1,6 +1,7 @@
 import type { CallToolResult, McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import type { TrelloClient } from '../trello/client.js';
+import { TrelloError } from '../trello/errors.js';
 import { parseId } from '../trello/ids.js';
 import { path } from '../trello/path.js';
 import { inline } from '../trello/text.js';
@@ -10,6 +11,8 @@ import { toolInput } from './input.js';
 
 /** Enough of a comment to understand it and answer. */
 const MAX_COMMENT_LENGTH = 500;
+
+const SCOPE_GUIDE = 'https://github.com/mouwaficbdr/trello-extras/blob/main/docs/trello-access.md';
 
 const notificationId = z.string().min(1).max(500);
 
@@ -129,7 +132,9 @@ async function markRead(
   { notifications }: { notifications: 'all' | string[] },
 ): Promise<CallToolResult> {
   if (notifications === 'all') {
-    await trello.request('POST', '/notifications/all/read', { query: { read: true } });
+    await explainScope(() =>
+      trello.request('POST', '/notifications/all/read', { query: { read: true } }),
+    );
     return answer('All notifications are marked as read.');
   }
 
@@ -141,9 +146,11 @@ async function markRead(
   let marked = 0;
   await mapConcurrently(references, async (reference) => {
     const outcome = await batch.attempt(() =>
-      trello.request('PUT', path`/notifications/${parseId('notification', reference)}`, {
-        query: { unread: false },
-      }),
+      explainScope(() =>
+        trello.request('PUT', path`/notifications/${parseId('notification', reference)}`, {
+          query: { unread: false },
+        }),
+      ),
     );
     if ('value' in outcome) marked++;
     else {
@@ -152,4 +159,18 @@ async function markRead(
   });
   const count = `${marked} ${marked === 1 ? 'notification' : 'notifications'} marked as read`;
   return report(marked > 0 ? [count] : [], failures);
+}
+
+/** Every other tool works without this scope, so its absence is the likely cause of a refusal. */
+async function explainScope(send: () => Promise<unknown>): Promise<void> {
+  try {
+    await send();
+  } catch (error) {
+    if (!(error instanceof TrelloError && error.kind === 'forbidden')) throw error;
+    throw new TrelloError(
+      error.kind,
+      `${error.message} Marking notifications as read needs a token with the "account" scope. To create one, the user can follow ${SCOPE_GUIDE}`,
+      error.status,
+    );
+  }
 }

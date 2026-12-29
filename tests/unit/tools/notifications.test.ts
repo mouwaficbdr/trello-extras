@@ -107,6 +107,28 @@ describe('mark_notifications_read', () => {
     expect(trello.writes).toEqual([]);
   });
 
+  it.each([
+    ['one', { notifications: [id(3)] }, `PUT /notifications/${id(3)}`],
+    ['all', { notifications: 'all' }, 'POST /notifications/all/read'],
+  ])('names the missing scope when Trello refuses to mark %s', async (_name, args, route) => {
+    trello.fail(route, 401, 'unauthorized permission requested');
+
+    const { text, isError } = await call('mark_notifications_read', args);
+
+    expect(isError).toBe(true);
+    expect(text).toContain('unauthorized permission requested');
+    expect(text).toContain('needs a token with the "account" scope');
+    expect(text).toContain('/docs/trello-access.md');
+  });
+
+  it('does not blame the scope for another failure', async () => {
+    trello.fail('POST /notifications/all/read', 500);
+
+    const { text } = await call('mark_notifications_read', { notifications: 'all' });
+
+    expect(text).not.toContain('scope');
+  });
+
   it('reports the ones that fail', async () => {
     const { text, isError } = await call('mark_notifications_read', {
       notifications: [id(3), id(77)],
