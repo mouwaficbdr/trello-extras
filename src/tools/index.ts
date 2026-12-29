@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { TrelloClient } from '../trello/client.js';
+import { registerAttachmentTools } from './attachments.js';
 import { registerBoardTools } from './boards.js';
 import { registerCustomFieldTools } from './custom-fields.js';
 import { registerListTools } from './lists.js';
@@ -21,4 +22,5 @@ export function registerTools(server: McpServer, { trello }: ToolOptions): void 
   registerRestoreTool(server, trello);
   registerNotificationTools(server, trello);
   registerCustomFieldTools(server, trello);
+  registerAttachmentTools(server, trello);
 }
