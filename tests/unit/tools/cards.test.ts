@@ -255,7 +255,7 @@ describe('set_card_cover', () => {
     const { text, isError } = await set({ attachment: 'photo' });
 
     expect(isError).toBe(true);
-    expect(text).toContain('"photo" matches none of: "photo.png"');
+    expect(text).toContain(`"photo" matches none of: "photo.png" (${id(500)})`);
     expect(trello.writes).toEqual([]);
   });
 
