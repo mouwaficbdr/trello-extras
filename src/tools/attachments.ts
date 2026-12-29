@@ -4,7 +4,7 @@ import type { Download, TrelloClient } from '../trello/client.js';
 import { TrelloError } from '../trello/errors.js';
 import { findByName, type Matching } from '../trello/names.js';
 import { path } from '../trello/path.js';
-import { inline } from '../trello/text.js';
+import { inline, quote } from '../trello/text.js';
 import { answer } from './answer.js';
 import { settle } from './batch.js';
 import { type CardSummary, cardInput, labelOf, readCard } from './card.js';
@@ -138,7 +138,7 @@ async function addAttachment(
   const added = await trello.request<Attachment>('POST', path`/cards/${card.id}/attachments`, {
     body: { url: input.url, name: input.name, setCover: input.cover || undefined },
   });
-  const done = `${labelOf(card)}: attached ${inline(added.name)}.`;
+  const done = `${labelOf(card)}: attached ${quote(added.name)}.`;
   if (!input.cover) return answer(done);
 
   // Trello does not say when it cannot make a cover out of a link.
@@ -163,7 +163,7 @@ async function readAttachment(
 ): Promise<CallToolResult> {
   const card = await readCardAttachments(trello, input.card);
   const file = findAttachment(card, input.attachment);
-  const label = `${JSON.stringify(inline(file.name))}, attached to ${labelOf(card)},`;
+  const label = `${quote(file.name)}, attached to ${labelOf(card)},`;
 
   if (!file.isUpload) return answer(`${label} is a link, not a file: ${addressOf(file)}`);
   if (file.isMalicious) {

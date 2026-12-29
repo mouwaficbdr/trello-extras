@@ -4,7 +4,7 @@ import type { TrelloClient } from '../trello/client.js';
 import { TrelloError } from '../trello/errors.js';
 import { parseId } from '../trello/ids.js';
 import { path } from '../trello/path.js';
-import { inline } from '../trello/text.js';
+import { quote } from '../trello/text.js';
 import { answer } from './answer.js';
 import { toolInput } from './input.js';
 import { MAX_RESTORED } from './restore.js';
@@ -127,7 +127,7 @@ async function listArchived(
     { query: { filter: 'closed', fields: 'name' } },
   );
   if (lists.length === 0) return answer('This board has no archived lists.');
-  const lines = lists.slice(0, MAX_LISTED).map(({ id, name }) => `- ${inline(name)} (${id})`);
+  const lines = lists.slice(0, MAX_LISTED).map(({ id, name }) => `- ${quote(name)} (${id})`);
   if (lists.length > MAX_LISTED) lines.push(`and ${lists.length - MAX_LISTED} more`);
   return answer(lines.join('\n'));
 }
@@ -148,7 +148,7 @@ async function moveAll(
   if (to.closed) {
     throw new TrelloError(
       'invalid_input',
-      `Nothing was moved: the list ${inline(to.name)} is archived, so the cards would no longer show. Restore it first.`,
+      `Nothing was moved: the list ${quote(to.name)} is archived, so the cards would no longer show. Restore it first.`,
     );
   }
   if (moved.length === 0) return nothingToDo(from);
@@ -157,7 +157,7 @@ async function moveAll(
   });
   const elsewhere = from.idBoard === to.idBoard ? '' : ', on another board';
   return answer(
-    `Moved ${count(moved)} from the list ${inline(from.name)} to the list ${inline(to.name)}${elsewhere}.`,
+    `Moved ${count(moved)} from the list ${quote(from.name)} to the list ${quote(to.name)}${elsewhere}.`,
   );
 }
 
@@ -169,7 +169,7 @@ async function archiveAll(trello: TrelloClient, input: { list: string }): Promis
   const links = cards.slice(0, MAX_LISTED).map(({ shortLink }) => shortLink);
   const hidden = cards.length - links.length;
   return answer(
-    `Archived ${count(cards)} of the list ${inline(source.name)}. The list itself is still there. To undo this, use restore with these cards, at most ${MAX_RESTORED} per call: ${links.join(', ')}${hidden > 0 ? ` and ${hidden} more, not listed here` : ''}`,
+    `Archived ${count(cards)} of the list ${quote(source.name)}. The list itself is still there. To undo this, use restore with these cards, at most ${MAX_RESTORED} per call: ${links.join(', ')}${hidden > 0 ? ` and ${hidden} more, not listed here` : ''}`,
   );
 }
 
@@ -183,7 +183,7 @@ async function copy(
     query: { name, idBoard: source.idBoard, idListSource: source.id },
   });
   return answer(
-    `Copied ${inline(source.name)}, with its cards, to the new list ${inline(name)} (${created.id}).`,
+    `Copied ${quote(source.name)}, with its cards, to the new list ${quote(name)} (${created.id}).`,
   );
 }
 
@@ -197,7 +197,7 @@ function count({ length }: readonly unknown[]): string {
 }
 
 function nothingToDo({ name }: List): CallToolResult {
-  return answer(`Nothing to do: the list ${inline(name)} has no cards.`);
+  return answer(`Nothing to do: the list ${quote(name)} has no cards.`);
 }
 
 function readList(trello: TrelloClient, id: string): Promise<List> {

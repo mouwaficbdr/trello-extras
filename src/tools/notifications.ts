@@ -4,7 +4,7 @@ import type { TrelloClient } from '../trello/client.js';
 import { TrelloError } from '../trello/errors.js';
 import { parseId } from '../trello/ids.js';
 import { path } from '../trello/path.js';
-import { inline } from '../trello/text.js';
+import { quote } from '../trello/text.js';
 import { answer } from './answer.js';
 import { Batch, ensureBudget, type Failure, mapConcurrently, report, unique } from './batch.js';
 import { toolInput } from './input.js';
@@ -116,14 +116,14 @@ async function list(
 
 function describe({ id, unread, type, date, data, memberCreator }: Notification): string {
   const { text, card, board } = data ?? {};
-  const author = memberCreator?.fullName ? ` by ${inline(memberCreator.fullName)}` : '';
+  const author = memberCreator?.fullName ? ` by ${quote(memberCreator.fullName)}` : '';
   const parts = [`${date}, ${unread ? 'unread' : 'read'}: ${type}${author}`];
   if (card?.name) {
     const url = card.shortLink ? ` (https://trello.com/c/${card.shortLink})` : '';
-    parts.push(`card ${inline(card.name)}${url}`);
+    parts.push(`card ${quote(card.name)}${url}`);
   }
-  if (board?.name) parts.push(`board ${inline(board.name)}`);
-  if (text) parts.push(JSON.stringify(inline(text, MAX_COMMENT_LENGTH)));
+  if (board?.name) parts.push(`board ${quote(board.name)}`);
+  if (text) parts.push(quote(text, MAX_COMMENT_LENGTH));
   return `${parts.join(', ')} (${id})`;
 }
 

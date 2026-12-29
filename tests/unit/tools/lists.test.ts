@@ -49,7 +49,7 @@ describe('list_archived_lists', () => {
       board: 'https://trello.com/b/board001/x',
     });
 
-    expect(text).toBe(`- Done (${DONE})`);
+    expect(text).toBe(`- "Done" (${DONE})`);
   });
 
   it('says when there are none', async () => {
@@ -76,20 +76,22 @@ describe('move_all_cards', () => {
     const { text, isError } = await call('move_all_cards', { from: DOING, to: DONE });
 
     expect(isError).toBe(false);
-    expect(text).toBe('Moved 2 cards from the list Doing to the list Done.');
+    expect(text).toBe('Moved 2 cards from the list "Doing" to the list "Done".');
     expect(trello.cards.map(({ idList }) => idList)).toEqual([DONE, DONE]);
   });
 
   it('moves the cards to a list of another board', async () => {
     const { text } = await call('move_all_cards', { from: DOING, to: ELSEWHERE });
 
-    expect(text).toBe('Moved 2 cards from the list Doing to the list Offers, on another board.');
+    expect(text).toBe(
+      'Moved 2 cards from the list "Doing" to the list "Offers", on another board.',
+    );
     expect(trello.cards.map(({ idBoard }) => idBoard)).toEqual([OTHER_BOARD, OTHER_BOARD]);
   });
 
   it.each([
     ['the same list', DOING, () => {}, 'the same list'],
-    ['an archived list', DONE, () => archive(DONE), 'Done is archived'],
+    ['an archived list', DONE, () => archive(DONE), '"Done" is archived'],
   ])('refuses to move the cards to %s', async (_name, to, prepare, reason) => {
     prepare();
 
@@ -136,7 +138,7 @@ describe('archive_all_cards', () => {
     const { text } = await call('archive_all_cards', { list: DOING });
 
     expect(text).toBe(
-      'Archived 2 cards of the list Doing. The list itself is still there. To undo this, use restore with these cards, at most 25 per call: card0001, card0002',
+      'Archived 2 cards of the list "Doing". The list itself is still there. To undo this, use restore with these cards, at most 25 per call: card0001, card0002',
     );
     expect(trello.cards.every(({ closed }) => closed)).toBe(true);
     expect(trello.lists[0]?.closed).toBe(false);
@@ -150,7 +152,7 @@ it.each([
   const { text, isError } = await call(name, args);
 
   expect(isError).toBe(false);
-  expect(text).toBe('Nothing to do: the list Done has no cards.');
+  expect(text).toBe('Nothing to do: the list "Done" has no cards.');
   expect(trello.writes).toEqual([]);
 });
 
@@ -159,14 +161,14 @@ it('does not count the cards that were already archived', async () => {
 
   const { text } = await call('archive_all_cards', { list: DOING });
 
-  expect(text).toContain('Archived 1 card of the list Doing.');
+  expect(text).toContain('Archived 1 card of the list "Doing".');
 });
 
 describe('copy_list', () => {
   it('copies the list under the same name', async () => {
     const { text } = await call('copy_list', { list: DOING });
 
-    expect(text).toBe(`Copied Doing, with its cards, to the new list Doing (${id(9001)}).`);
+    expect(text).toBe(`Copied "Doing", with its cards, to the new list "Doing" (${id(9001)}).`);
     expect(trello.writes).toEqual([
       `POST /lists?name=Doing&idBoard=${BOARD}&idListSource=${DOING}`,
     ]);
@@ -175,7 +177,7 @@ describe('copy_list', () => {
   it('gives the copy the name asked for', async () => {
     const { text } = await call('copy_list', { list: DOING, name: 'Next week' });
 
-    expect(text).toContain(`to the new list Next week (${id(9001)})`);
+    expect(text).toContain(`to the new list "Next week" (${id(9001)})`);
   });
 });
 

@@ -35,7 +35,7 @@ describe('findByName', () => {
 
   it('never guesses between several', () => {
     expect(() => find('hours')).toThrow(
-      `"hours" matches several: Estimated hours (${ESTIMATE.id}), Real hours (${REAL.id}). Nothing was changed. Ask which one is meant, then use its ID.`,
+      `"hours" matches several: "Estimated hours" (${ESTIMATE.id}), "Real hours" (${REAL.id}). Nothing was changed. Ask which one is meant, then use its ID.`,
     );
   });
 
@@ -110,14 +110,14 @@ describe('findByName', () => {
     const whole = (said: string) => findByName(said, states, { whole: true });
 
     expect(find('done', states).name).toBe('Not done');
-    expect(() => whole('done')).toThrow('matches none of: Not done');
+    expect(() => whole('done')).toThrow('matches none of: "Not done"');
     expect(whole('urgent').name).toBe('🔴 Urgent');
     expect(() => findByName('1 day', named(['< 1 day']), { whole: true })).toThrow('none of');
   });
 
   it('lists the choices when nothing matches', () => {
     expect(() => find('severity')).toThrow(
-      '"severity" matches none of: Priority 🏔, Estimated hours, Real hours, État.',
+      '"severity" matches none of: "Priority 🏔", "Estimated hours", "Real hours", "État".',
     );
   });
 

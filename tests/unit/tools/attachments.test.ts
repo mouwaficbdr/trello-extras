@@ -287,7 +287,7 @@ describe('read_attachment', () => {
     const { text, isError } = await read('budget');
 
     expect(isError).toBe(true);
-    expect(text).toContain('notes.txt, plan.txt');
+    expect(text).toContain('"notes.txt", "plan.txt"');
   });
 
   it('says when the card has no attachments', async () => {
@@ -309,7 +309,7 @@ describe('add_attachment', () => {
     expect(card.attachments).toMatchObject([
       { name: 'Spec', url: 'https://docs.example/a?b=1&c=2' },
     ]);
-    expect(text).toBe('Login (https://trello.com/c/card0001): attached Spec.');
+    expect(text).toBe('"Login" (https://trello.com/c/card0001): attached "Spec".');
   });
 
   it('leaves the name to Trello when there is none', async () => {

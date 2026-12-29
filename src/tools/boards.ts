@@ -5,7 +5,7 @@ import { TrelloError } from '../trello/errors.js';
 import { parseId } from '../trello/ids.js';
 import { describeMembers, isMe, isMemberId, type Member, matchMembers } from '../trello/members.js';
 import { path } from '../trello/path.js';
-import { inline } from '../trello/text.js';
+import { inline, quote } from '../trello/text.js';
 import { answer } from './answer.js';
 import {
   Batch,
@@ -148,14 +148,14 @@ async function copy(
     );
   });
   return answer(
-    `Copied ${inline(source.name)}, ${input.keep_cards ? 'with' : 'without'} its cards, to the new board ${inline(name)} (${created.shortUrl}). ${describeVisibility(created.prefs?.permissionLevel)}`,
+    `Copied ${quote(source.name)}, ${input.keep_cards ? 'with' : 'without'} its cards, to the new board ${quote(name)} (${created.shortUrl}). ${describeVisibility(created.prefs?.permissionLevel)}`,
   );
 }
 
 function describeVisibility(level: string | undefined): string {
   if (level === 'private') return 'The copy is private.';
   if (level === undefined) return 'Trello was asked to make it private, but did not confirm it.';
-  return `Its visibility is ${JSON.stringify(inline(level))}, not private: tell the user.`;
+  return `Its visibility is ${quote(level)}, not private: tell the user.`;
 }
 
 async function addMembers(
@@ -183,7 +183,7 @@ async function addMembers(
   );
 
   const target = await readBoard(trello, parseId('board', input.board));
-  const boardName = inline(target.name);
+  const boardName = quote(target.name);
   const workspace =
     names.length > 0 ? await settle(() => readWorkspace(trello, target)) : undefined;
 

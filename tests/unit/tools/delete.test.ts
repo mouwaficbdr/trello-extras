@@ -78,7 +78,7 @@ describe('delete_item', () => {
     [
       { kind: 'card', item: 'https://trello.com/c/card0001/1-login', name: 'login' },
       `DELETE /cards/${id(1001)}`,
-      'Deleted for good: the card Login (https://trello.com/c/card0001).',
+      'Deleted for good: the card "Login" (https://trello.com/c/card0001).',
     ],
     [
       {
@@ -88,32 +88,32 @@ describe('delete_item', () => {
         name: COMMENT,
       },
       `DELETE /actions/${id(700)}`,
-      'Deleted for good: the comment of Alice Martin on Login (https://trello.com/c/card0001), "Looks good to me, we can ship it on Monday.".',
+      'Deleted for good: the comment of "Alice Martin" on "Login" (https://trello.com/c/card0001), "Looks good to me, we can ship it on Monday.".',
     ],
     [
       { kind: 'comment', card: 'card0001', item: id(700), name: 'looks good to me, we can...' },
       `DELETE /actions/${id(700)}`,
-      'the comment of Alice Martin',
+      'the comment of "Alice Martin"',
     ],
     [
       { kind: 'checklist', card: 'card0001', item: id(800), name: 'Release' },
       `DELETE /checklists/${id(800)}`,
-      'Deleted for good: the checklist Release of Login (https://trello.com/c/card0001), with its 3 items.',
+      'Deleted for good: the checklist "Release" of "Login" (https://trello.com/c/card0001), with its 3 items.',
     ],
     [
       { kind: 'checklist_item', card: 'card0001', item: 'test', name: 'Test' },
       `DELETE /cards/${id(1001)}/checkItem/${id(810)}`,
-      'Deleted for good: the item Test of the checklist Release, on Login (https://trello.com/c/card0001).',
+      'Deleted for good: the item "Test" of the checklist "Release", on "Login" (https://trello.com/c/card0001).',
     ],
     [
       { kind: 'attachment', card: 'card0001', item: id(500), name: 'report.pdf' },
       `DELETE /cards/${id(1001)}/attachments/${id(500)}`,
-      'Deleted for good: the attachment report.pdf of Login (https://trello.com/c/card0001).',
+      'Deleted for good: the attachment "report.pdf" of "Login" (https://trello.com/c/card0001).',
     ],
     [
       { kind: 'label', item: id(600), name: 'Urgent' },
       `DELETE /labels/${id(600)}`,
-      'Deleted for good: the label Urgent (red), from the board Product and from all its cards.',
+      'Deleted for good: the label "Urgent" (red), from the board "Product" and from all its cards.',
     ],
     [
       { kind: 'label', item: id(601), name: 'sky' },
@@ -151,11 +151,11 @@ describe('delete_item', () => {
     [{ kind: 'checklist', item: id(800), name: 'Release' }, 'give the card'],
     [
       { kind: 'comment', card: 'card0002', item: id(700), name: COMMENT },
-      'is on the card Login (https://trello.com/c/card0001), not on the one given',
+      'is on the card "Login" (https://trello.com/c/card0001), not on the one given',
     ],
     [
       { kind: 'checklist', card: id(1002), item: id(800), name: 'Release' },
-      'is on the card Login (https://trello.com/c/card0001), not on the one given',
+      'is on the card "Login" (https://trello.com/c/card0001), not on the one given',
     ],
     [{ kind: 'label', card: 'card0001', item: id(600), name: 'Urgent' }, 'leave out card'],
     [{ kind: 'card', card: 'card0002', item: 'card0001', name: 'Login' }, 'leave out card'],

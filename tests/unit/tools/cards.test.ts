@@ -66,8 +66,8 @@ describe('set_card_dates', () => {
     }
     expect(text).toBe(
       [
-        '- Login (https://trello.com/c/card0001): start 2027-03-01 12:00 UTC, due 2027-03-05 16:00 UTC, not complete',
-        '- Search (https://trello.com/c/card0002): start 2027-03-01 12:00 UTC, due 2027-03-05 16:00 UTC, not complete',
+        '- "Login" (https://trello.com/c/card0001): start 2027-03-01 12:00 UTC, due 2027-03-05 16:00 UTC, not complete',
+        '- "Search" (https://trello.com/c/card0002): start 2027-03-01 12:00 UTC, due 2027-03-05 16:00 UTC, not complete',
       ].join('\n'),
     );
   });
@@ -79,7 +79,7 @@ describe('set_card_dates', () => {
 
     expect(trello.writes).toEqual(['PUT /cards/card0001 {"due":null}']);
     expect(card).toMatchObject({ due: null, start: '2027-01-01T12:00:00.000Z' });
-    expect(text).toBe('- Login (https://trello.com/c/card0001): no due date');
+    expect(text).toBe('- "Login" (https://trello.com/c/card0001): no due date');
   });
 
   it.each([
@@ -108,7 +108,7 @@ describe('set_card_dates', () => {
 
     expect(isError).toBe(false);
     expect(text).toBe(
-      '- Login (https://trello.com/c/card0001): start 2027-03-01 12:00 UTC; Trello did not change this: due 2027-01-02 12:00 UTC',
+      '- "Login" (https://trello.com/c/card0001): start 2027-03-01 12:00 UTC; Trello did not change this: due 2027-01-02 12:00 UTC',
     );
   });
 
@@ -138,7 +138,7 @@ describe('set_card_dates', () => {
     });
 
     expect(isError).toBe(false);
-    expect(text).toContain('- Login (https://trello.com/c/card0001): complete');
+    expect(text).toContain('- "Login" (https://trello.com/c/card0001): complete');
     expect(text).toContain('- card "card0009": Trello did not find');
     expect(text).toContain('- card "nonsense": ');
   });
@@ -176,7 +176,7 @@ describe('set_card_cover', () => {
 
     expect(isError).toBe(false);
     expect(card.cover).toMatchObject({ color: 'sky', idAttachment: null });
-    expect(text).toBe('Login (https://trello.com/c/card0001): the cover is now sky.');
+    expect(text).toBe('"Login" (https://trello.com/c/card0001): the cover is now sky.');
   });
 
   it('uses an attachment of the card, by name', async () => {
@@ -186,7 +186,7 @@ describe('set_card_cover', () => {
 
     expect(isError).toBe(false);
     expect(card.cover).toMatchObject({ color: null, idAttachment: id(500) });
-    expect(text).toContain('the cover is now photo.png.');
+    expect(text).toContain('the cover is now "photo.png".');
   });
 
   it('removes the cover', async () => {
@@ -265,7 +265,7 @@ describe('copy_card', () => {
       body: { idCardSource: id(1001), idList: LIST, name: 'Login', keepFromSource: 'all' },
     });
     expect(text).toBe(
-      'Copied Login (https://trello.com/c/card0001) to Login (https://trello.com/c/copy0001).',
+      'Copied "Login" (https://trello.com/c/card0001) to "Login" (https://trello.com/c/copy0001).',
     );
   });
 
@@ -324,8 +324,8 @@ describe('copy_checklist', () => {
     expect(copies()).toMatchObject(cards.map(({ id: idCard }) => ({ name: 'Release', idCard })));
     expect(text).toBe(
       [
-        '- Login (https://trello.com/c/card0001): added the checklist Release',
-        '- Search (https://trello.com/c/card0002): added the checklist Release',
+        '- "Login" (https://trello.com/c/card0001): added the checklist "Release"',
+        '- "Search" (https://trello.com/c/card0002): added the checklist "Release"',
       ].join('\n'),
     );
   });
