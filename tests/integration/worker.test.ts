@@ -39,6 +39,10 @@ afterEach(() => {
 
 afterAll(() => harness.close());
 
+test('starts without a word in the logs', () => {
+  expect(harness.getLogs()).toEqual([]);
+});
+
 describe.each([
   { era: 'legacy', mode: 'legacy' },
   { era: 'modern', mode: 'auto' },

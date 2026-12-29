@@ -15,6 +15,7 @@ import {
   report,
   settle,
 } from './batch.js';
+import { toolInput } from './input.js';
 
 const cards = z
   .array(z.string().min(1).max(500))
@@ -24,19 +25,23 @@ const cards = z
 
 const people = z.array(z.string().min(1).max(200)).min(1).max(20);
 
-const assignInput = z.object({
-  cards,
-  members: people.describe(
-    'The people to add. Each one by name as the user said it (first name, last name or both), by @username, by ARI or ID, or "me" for the user.',
-  ),
-});
+const assignInput = toolInput(
+  z.object({
+    cards,
+    members: people.describe(
+      'The people to add. Each one by name as the user said it (first name, last name or both), by @username, by ARI or ID, or "me" for the user.',
+    ),
+  }),
+);
 
-const unassignInput = z.object({
-  cards,
-  members: people.describe(
-    'The people to remove. Each one by name as the user said it (first name, last name or both), by @username, by ARI or ID, or "me" for the user.',
-  ),
-});
+const unassignInput = toolInput(
+  z.object({
+    cards,
+    members: people.describe(
+      'The people to remove. Each one by name as the user said it (first name, last name or both), by @username, by ARI or ID, or "me" for the user.',
+    ),
+  }),
+);
 
 export function registerMemberTools(server: McpServer, trello: TrelloClient): void {
   server.registerTool(

@@ -4,6 +4,9 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-17",
   "send_metrics": false,
+  // Both make the first request of an isolate cheaper.
+  "minify": true,
+  "keep_names": false,
   "observability": {
     "enabled": true,
     "logs": {

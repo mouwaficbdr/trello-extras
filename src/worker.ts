@@ -2,9 +2,13 @@ import { createMcpHandler } from '@modelcontextprotocol/server';
 import { isAuthorized, readAccessKey } from './access.js';
 import { type Env, loadOptions } from './config.js';
 import { createServer } from './server.js';
+import { TrelloClient } from './trello/client.js';
+import { warmUp } from './warm-up.js';
 
 /** What Workers Free allows one invocation to send. */
 const MAX_SUBREQUESTS = 50;
+
+prepare().catch((error) => console.error(`Warm-up failed: ${error}`));
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -18,6 +22,15 @@ export default {
     }
   },
 };
+
+/**
+ * Warms up a server that never sees a request or a secret, then drops it.
+ * It is async so that no failure in here can keep the Worker from starting.
+ */
+async function prepare(): Promise<void> {
+  const trello = new TrelloClient({ apiKey: 'warm-up', token: 'warm-up', maxRequests: 0 });
+  await warmUp(createServer({ trello, allowDeletes: true }));
+}
 
 async function serveMcp(request: Request, env: Env): Promise<Response> {
   let accessKey: string;
