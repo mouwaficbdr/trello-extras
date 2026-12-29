@@ -23,10 +23,20 @@ test('introduces itself with the package name and version', async () => {
   });
 });
 
-test('answers a ping tool call', async () => {
+test('describes every tool to the client', async () => {
   const client = await connect();
 
-  const result = await client.callTool({ name: 'ping', arguments: {} });
+  const { tools } = await client.listTools();
 
-  expect(result.content).toEqual([{ type: 'text', text: 'pong' }]);
+  expect(tools.map(({ name }) => name)).toEqual(['assign_members', 'unassign_members']);
+  for (const { title, description, annotations } of tools) {
+    expect(title).toBeTruthy();
+    expect(description).toBeTruthy();
+    expect(annotations).toEqual({
+      readOnlyHint: expect.any(Boolean),
+      destructiveHint: expect.any(Boolean),
+      idempotentHint: expect.any(Boolean),
+      openWorldHint: expect.any(Boolean),
+    });
+  }
 });
