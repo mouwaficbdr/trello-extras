@@ -88,7 +88,12 @@ function matchNames<T extends Named>(said: string, items: readonly T[], whole: b
       String(marked.signs) === String(own.signs)
     );
   });
-  return whole || same.length > 0 ? same : containing;
+  if (!whole) return same.length > 0 ? same : containing;
+  return same.filter(({ name }) =>
+    marks(name).pictures.every(
+      (picture) => !REVERSING.has(picture) || marked.pictures.includes(picture),
+    ),
+  );
 }
 
 /** Whether these are the same words in the same order, hyphens aside. */
@@ -119,6 +124,9 @@ const NUMBER = /(?:(?<![\p{L}\p{N}])[-+])?\d+(?:[.,]\d+)*/gu;
 const SIGN = /[\p{Sm}\p{Sc}#%&*]|(?<=\p{L})-(?!\S)|(?<=\d)\/(?=\d)/gu;
 
 const PICTURE = /[\p{Extended_Pictographic}\p{So}]/gu;
+
+/** Pictures that turn a name into its opposite, as in "🚫 Approved". */
+const REVERSING: ReadonlySet<string> = new Set(['🚫', '❌', '⛔', '✖', '✗', '✘', '👎']);
 
 /** What words leave out and yet tells names apart. */
 function marks(name: string): { numbers: string[]; signs: string[]; pictures: string[] } {
@@ -173,11 +181,12 @@ export function words(text: string): Word[] {
     .map((parts) => ({ joined: parts.join(''), parts }));
 }
 
-/** Drops case and accents. */
+/** Drops case, accents and the mark that asks for a color emoji. */
 function fold(text: string): string {
   return (
     text
       .toLowerCase()
+      .replaceAll('\ufe0f', '')
       .normalize('NFD')
       // On these Cyrillic letters, the mark makes another letter and not an accent.
       .replace(/(?<![иіу])[\u0300-\u036f]/g, '')

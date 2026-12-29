@@ -115,6 +115,18 @@ describe('findByName', () => {
     expect(() => findByName('1 day', named(['< 1 day']), { whole: true })).toThrow('none of');
   });
 
+  it.each(['🚫', '❌', '⛔', '⛔\ufe0f', '✖', '✖\ufe0f', '✗', '✘', '👎'])(
+    'does not leave out %s from a whole name, because it reverses the meaning',
+    (sign) => {
+      const fields = named([`${sign} Approved`, 'Other']);
+      const whole = (said: string) => findByName(said, fields, { whole: true });
+
+      expect(() => whole('approved')).toThrow(`"${sign} Approved" (${fields[0]?.id})`);
+      expect(whole(`${sign} approved`)).toBe(fields[0]);
+      expect(whole(`approved ${sign.replace('\ufe0f', '')}`)).toBe(fields[0]);
+    },
+  );
+
   it('lists the choices when nothing matches', () => {
     expect(() => find('severity')).toThrow(
       `"severity" matches none of: "Priority 🏔" (${PRIORITY.id}), "Estimated hours" (${ESTIMATE.id}), "Real hours" (${REAL.id}), "État" (${ETAT.id}).`,
