@@ -6,7 +6,7 @@ const INSTRUCTIONS =
 
 export function createServer(options: ToolOptions): McpServer {
   const server = new McpServer(
-    { name: 'trello-extras', version: '0.1.0' },
+    { name: 'trello-extras', version: '1.0.0' },
     { instructions: INSTRUCTIONS },
   );
   registerTools(server, options);
