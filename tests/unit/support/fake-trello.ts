@@ -2,7 +2,7 @@ import { TrelloClient } from '../../../src/trello/client.js';
 
 export interface FakeMember {
   id: string;
-  fullName: string;
+  fullName: string | null;
   username: string;
 }
 
@@ -14,6 +14,13 @@ export interface FakeCard {
   idMembers: string[];
   idList?: string;
   closed?: boolean;
+  start?: string | null;
+  due?: string | null;
+  dueComplete?: boolean;
+  cover?: FakeCover;
+  attachments?: FakeAttachment[];
+  /** What each custom field was last set to, by field ID. */
+  customFields?: Record<string, unknown>;
 }
 
 export interface FakeList {
@@ -37,20 +44,98 @@ export interface FakeNotification {
   [field: string]: unknown;
 }
 
+export interface FakeCover {
+  color: string | null;
+  idAttachment: string | null;
+  idUploadedBackground: string | null;
+}
+
+export interface FakeAttachment {
+  id: string;
+  name: string;
+  url: string;
+  isUpload: boolean;
+  bytes: number | null;
+  mimeType: string | null;
+  isMalicious?: boolean;
+  previews?: unknown[];
+}
+
+export interface FakeChecklist {
+  id: string;
+  name: string;
+  idCard: string;
+}
+
+export type FakeField = { id: string; type: string } & Record<string, unknown>;
+
 interface Call {
   method: string;
   path: string;
   query: Record<string, string>;
+  body?: Record<string, unknown>;
 }
 
-/** The routes in use, with the query parameters that Trello's OpenAPI description gives them. */
-const ROUTES: { method: string; path: RegExp; query: string[]; required?: string[] }[] = [
+const NO_COVER: FakeCover = { color: null, idAttachment: null, idUploadedBackground: null };
+
+/**
+ * The routes in use, with the parameters that Trello's documentation gives
+ * them, in the query or in a JSON body.
+ */
+const ROUTES: {
+  method: string;
+  path: RegExp;
+  query: string[];
+  body?: string[];
+  required?: string[];
+}[] = [
   {
     method: 'GET',
     path: /^\/cards\/(\w+)$/,
-    query: ['fields', 'members', 'member_fields', 'board', 'board_fields', 'list'],
+    query: [
+      ...['fields', 'members', 'member_fields', 'board', 'board_fields'],
+      ...['attachments', 'attachment_fields', 'list'],
+    ],
   },
-  { method: 'PUT', path: /^\/cards\/(\w+)$/, query: ['closed'] },
+  {
+    method: 'PUT',
+    path: /^\/cards\/(\w+)$/,
+    query: ['closed'],
+    body: ['start', 'due', 'dueComplete', 'cover'],
+  },
+  {
+    method: 'POST',
+    path: /^\/cards$/,
+    query: [],
+    body: ['idList', 'idCardSource', 'keepFromSource', 'name', 'pos'],
+    required: ['idList'],
+  },
+  {
+    method: 'POST',
+    path: /^\/cards\/(\w+)\/attachments$/,
+    query: [],
+    body: ['url', 'name', 'setCover'],
+  },
+  {
+    method: 'GET',
+    path: /^\/cards\/(\w+)\/attachments\/\w+\/(?:previews\/\w+\/)?download\/[^/]+$/,
+    query: [],
+  },
+  {
+    method: 'PUT',
+    path: /^\/cards\/([0-9a-f]{24})\/customField\/([0-9a-f]{24})\/item$/,
+    query: [],
+    body: ['value', 'idValue'],
+  },
+  { method: 'GET', path: /^\/boards\/(\w+)\/customFields$/, query: [] },
+  { method: 'GET', path: /^\/checklists\/([0-9a-f]{24})$/, query: ['fields', 'checkItems'] },
+  {
+    method: 'POST',
+    path: /^\/checklists$/,
+    query: [],
+    body: ['idCard', 'idChecklistSource', 'name'],
+    required: ['idCard'],
+  },
   { method: 'POST', path: /^\/cards\/(\w+)\/idMembers$/, query: ['value'] },
   { method: 'DELETE', path: /^\/cards\/(\w+)\/idMembers\/(\w+)$/, query: [] },
   { method: 'GET', path: /^\/boards\/(\w+)\/members$/, query: [] },
@@ -104,7 +189,22 @@ const ROUTES: { method: string; path: RegExp; query: string[]; required?: string
 ];
 
 /** Parameters that Trello documents as IDs, where a short link may not work. */
-const ID_PARAMETERS = ['idBoard', 'idList', 'idListSource', 'idBoardSource', 'idOrganization'];
+const ID_PARAMETERS = [
+  'idCard',
+  'idCardSource',
+  'idChecklistSource',
+  'idBoard',
+  'idList',
+  'idListSource',
+  'idBoardSource',
+  'idOrganization',
+];
+
+/** Where downloads are redirected, as the real API does. */
+const STORAGE = 'https://files.trello.com';
+
+/** The real API refuses a longer address. */
+const MAX_URL_LENGTH = 8_000;
 
 /** A distinct, valid Trello ID for each number. */
 export function id(n: number): string {
@@ -128,6 +228,12 @@ export class FakeTrello {
   /** What Trello says about the visibility of a new board. */
   newBoardPrefs: { permissionLevel: string } | undefined = { permissionLevel: 'private' };
   readonly notifications: FakeNotification[] = [];
+  readonly customFields = new Map<string, FakeField[]>();
+  readonly checklists: FakeChecklist[] = [];
+  /** The answer to each download, by path. */
+  readonly files = new Map<string, () => Response>();
+  /** Turns off some effects of a write that Trello accepts. */
+  readonly ignored = new Set<'cover' | 'start' | 'due' | 'dueComplete'>();
   readonly violations: string[] = [];
   readonly calls: Call[] = [];
   me: FakeMember = { id: id(1), fullName: 'Me Myself', username: 'me_myself' };
@@ -148,37 +254,59 @@ export class FakeTrello {
     return new TrelloClient({
       apiKey: 'fake-api-key',
       token: 'fake-token',
-      fetch: async (url, init) => this.#answer(init.method ?? 'GET', new URL(url)),
+      fetch: async (url, init) => {
+        if (url.startsWith(STORAGE)) return this.#serve(url, init);
+        if (url.length > MAX_URL_LENGTH) return new Response('', { status: 414 });
+        const body = init.body === undefined ? undefined : JSON.parse(String(init.body));
+        return this.#answer(init.method ?? 'GET', new URL(url), body);
+      },
       ...options,
     });
   }
 
-  /** The calls that change something, as "METHOD /path?query". */
+  /** The calls that change something, as "METHOD /path?query" and the body, if any. */
   get writes(): string[] {
     return this.calls
       .filter(({ method }) => method !== 'GET')
-      .map(({ method, path, query }) => {
+      .map(({ method, path, query, body }) => {
         const search = new URLSearchParams(query).toString();
-        return `${method} ${path}${search === '' ? '' : `?${search}`}`;
+        return `${method} ${path}${search === '' ? '' : `?${search}`}${body ? ` ${JSON.stringify(body)}` : ''}`;
       });
   }
 
-  async #answer(method: string, url: URL): Promise<Response> {
+  #serve(url: string, init: RequestInit): Response {
+    if (new Headers(init.headers).has('authorization')) {
+      this.violations.push('credentials sent to the storage');
+    }
+    return this.files.get(url.slice(STORAGE.length))?.() ?? notFound();
+  }
+
+  async #answer(
+    method: string,
+    url: URL,
+    body: Record<string, unknown> | undefined,
+  ): Promise<Response> {
     const path = url.pathname.replace(/^\/1/, '');
     const query = Object.fromEntries(url.searchParams);
-    this.calls.push({ method, path, query });
+    this.calls.push({ method, path, query, ...(body && { body }) });
 
     const route = ROUTES.find((known) => known.method === method && known.path.test(path));
     if (route === undefined) this.violations.push(`route: ${method} ${path}`);
     if (route === undefined) return notFound();
     for (const name of Object.keys(query)) {
       if (!route.query.includes(name)) this.violations.push(`parameter: ${name} on ${path}`);
-      if (ID_PARAMETERS.includes(name) && !/^[0-9a-f]{24}$/.test(query[name] ?? '')) {
+    }
+    const parameters: Record<string, unknown> = { ...query, ...body };
+    for (const name of ID_PARAMETERS) {
+      if (name in parameters && !/^[0-9a-f]{24}$/.test(String(parameters[name]))) {
         this.violations.push(`not an ID: ${name} on ${path}`);
       }
     }
     for (const name of route.required ?? []) {
-      if (!(name in query)) this.violations.push(`missing: ${name} on ${path}`);
+      if (!(name in parameters)) this.violations.push(`missing: ${name} on ${path}`);
+    }
+    for (const name of Object.keys(body ?? {})) {
+      if (!route.body?.includes(name)) this.violations.push(`body: ${name} on ${path}`);
     }
 
     await this.#hooks.get(`${method} ${path}`)?.();
@@ -194,15 +322,21 @@ export class FakeTrello {
     if (path.startsWith('/lists')) return this.#answerList(method, path, first, query);
     if (path === '/boards') return this.#copyBoard(query);
     if (method === 'GET' && path.endsWith('/members')) return found(this.boards.get(first));
+    if (path.endsWith('/customFields')) return found(this.customFields.get(first));
     if (path.startsWith('/boards/')) return this.#answerBoard(method, path, first, second, query);
-    const card = this.cards.find((known) => known.id === first || known.shortLink === first);
+    if (path.startsWith('/checklists')) return this.#checklist(method, first, parameters);
+    if (path === '/cards') return this.#copy(parameters);
+
+    const card = this.#card(first);
     if (card === undefined) return notFound();
-    if (method === 'GET') return Response.json(this.#show(card, query));
-    if (method === 'POST') return this.#add(card, query.value ?? '');
-    if (method === 'PUT') {
-      card.closed = query.closed === 'true';
-      return Response.json({ id: card.id });
+    if (path.includes('/download/')) {
+      return new Response(null, { status: 302, headers: { location: `${STORAGE}${path}` } });
     }
+    if (path.includes('/customField/')) return this.#setField(card, second, body ?? {});
+    if (path.endsWith('/attachments')) return this.#attach(card, parameters);
+    if (method === 'GET') return Response.json(this.#show(card, query));
+    if (method === 'PUT') return this.#update(card, query, body ?? {});
+    if (method === 'POST') return this.#add(card, query.value ?? '');
     if (!card.idMembers.includes(second)) return new Response('refused', { status: 400 });
     card.idMembers = card.idMembers.filter((member) => member !== second);
     return Response.json({});
@@ -301,12 +435,97 @@ export class FakeTrello {
     );
   }
 
+  #card(reference: string | undefined): FakeCard | undefined {
+    return this.cards.find(({ id, shortLink }) => id === reference || shortLink === reference);
+  }
+
   #add(card: FakeCard, member: string): Response {
     if (card.idMembers.includes(member)) {
       return new Response('refused', { status: 400 });
     }
     card.idMembers.push(member);
     return Response.json([]);
+  }
+
+  #update(card: FakeCard, query: Record<string, string>, body: Record<string, unknown>): Response {
+    if (query.closed !== undefined) card.closed = query.closed === 'true';
+    const { cover, ...dates } = body;
+    for (const [name, value] of Object.entries(dates)) {
+      if (!this.ignored.has(name as 'due')) Object.assign(card, { [name]: value });
+    }
+    if (cover !== undefined && !this.ignored.has('cover')) {
+      card.cover = { ...NO_COVER, ...(cover === '' ? {} : (cover as Partial<FakeCover>)) };
+    }
+    return Response.json(this.#show(card, {}));
+  }
+
+  #attach(card: FakeCard, body: Record<string, unknown>): Response {
+    const url = String(body.url);
+    const attachment: FakeAttachment = {
+      id: id(9000 + this.calls.length),
+      name: String(body.name ?? url),
+      url,
+      isUpload: false,
+      bytes: null,
+      mimeType: '',
+      previews: [],
+    };
+    card.attachments = [...(card.attachments ?? []), attachment];
+    if (body.setCover === true && !this.ignored.has('cover')) {
+      card.cover = { ...NO_COVER, idAttachment: attachment.id };
+    }
+    return Response.json(attachment);
+  }
+
+  /** Accepts a value only in the form that the type of the field calls for. */
+  #setField(card: FakeCard, idField: string, body: Record<string, unknown>): Response {
+    const field = this.customFields.get(card.idBoard)?.find((known) => known.id === idField);
+    if (field === undefined) return notFound();
+    const key = { text: 'text', number: 'number', date: 'date', checkbox: 'checked' }[field.type];
+    const cleared = body.value === '' && body.idValue === '';
+    const { value } = body;
+    const valid =
+      key === undefined
+        ? typeof body.idValue === 'string' && value === undefined
+        : typeof value === 'object' &&
+          value !== null &&
+          Object.keys(value).join() === key &&
+          typeof Object.values(value)[0] === 'string';
+    if (!cleared && !valid)
+      return new Response('Invalid custom field item value.', { status: 400 });
+    card.customFields = { ...card.customFields, [idField]: cleared ? undefined : body };
+    return Response.json({});
+  }
+
+  #copy(body: Record<string, unknown>): Response {
+    const source = this.cards.find((card) => card.id === body.idCardSource);
+    if (source === undefined || typeof body.idList !== 'string') {
+      return new Response('invalid value for idCardSource', { status: 400 });
+    }
+    const copy: FakeCard = {
+      ...source,
+      id: id(8000 + this.cards.length),
+      shortLink: `copy000${this.cards.length}`,
+      name: String(body.name ?? ''),
+      idList: body.idList,
+    };
+    this.cards.push(copy);
+    return Response.json(this.#show(copy, {}));
+  }
+
+  #checklist(method: string, idChecklist: string, body: Record<string, unknown>): Response {
+    const source = this.checklists.find(({ id }) => id === (idChecklist || body.idChecklistSource));
+    if (source === undefined) return notFound();
+    if (method === 'GET') return Response.json(source);
+    const card = this.cards.find(({ id }) => id === body.idCard);
+    if (card === undefined) return new Response('invalid value for idCard', { status: 400 });
+    const copy = {
+      id: id(7000 + this.checklists.length),
+      name: String(body.name ?? ''),
+      idCard: card.id,
+    };
+    this.checklists.push(copy);
+    return Response.json(copy);
   }
 
   /** Returns the requested fields only, as Trello does. */
@@ -316,7 +535,9 @@ export class FakeTrello {
       closed: card.closed ?? false,
       shortUrl: `https://trello.com/c/${card.shortLink}`,
     };
-    const fields = query.fields?.split(',') ?? Object.keys(all);
+    const fields = (query.fields?.split(',') ?? Object.keys(all)).filter(
+      (field) => field !== 'attachments',
+    );
     const people = [this.me, ...[...this.boards.values()].flat()];
     return {
       id: card.id,
@@ -329,6 +550,7 @@ export class FakeTrello {
         },
       }),
       ...(query.list === 'true' && { list: this.lists.find((list) => list.id === card.idList) }),
+      ...(query.attachments === 'true' && { attachments: card.attachments ?? [] }),
       ...(query.members === 'true' && {
         members: card.idMembers.map((member) => people.find((person) => person.id === member)),
       }),

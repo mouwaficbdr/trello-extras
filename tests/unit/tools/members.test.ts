@@ -1,7 +1,6 @@
-import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createServer } from '../../../src/server.js';
 import type { TrelloClient } from '../../../src/trello/client.js';
+import { callTool } from '../support/call-tool.js';
 import { FakeTrello, id } from '../support/fake-trello.js';
 
 const BOARD = id(100);
@@ -32,20 +31,11 @@ function addCard(n: number, name: string, idBoard = BOARD, idMembers: string[] =
   return card;
 }
 
-async function call(
+const call = (
   name: string,
   args: { cards: string[]; members: string[] },
   client: TrelloClient = trello.client(),
-) {
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  const mcp = new Client({ name: 'test', version: '0.0.0' });
-  await createServer({ trello: client, allowDeletes: false }).connect(serverSide);
-  await mcp.connect(clientSide);
-  const result = await mcp.callTool({ name, arguments: args });
-  const [content] = result.content;
-  if (content?.type !== 'text') throw new Error('Expected a text result');
-  return { text: content.text, isError: result.isError === true };
-}
+) => callTool(client, name, args);
 
 describe('assign_members', () => {
   it('assigns several people to several cards in one call', async () => {
