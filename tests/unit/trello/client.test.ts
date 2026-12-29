@@ -561,3 +561,117 @@ describe('keeping credentials secret', () => {
     expect(() => new TrelloClient(credentials)).not.toThrow('SECRET');
   });
 });
+
+describe('downloading a file', () => {
+  const PATH = '/cards/abc/attachments/def/download/notes.txt';
+  const STORAGE = 'https://files.trello.com/abc/notes.txt?Policy=p&Signature=s&Key-Pair-Id=k';
+
+  function redirect(location: string): Response {
+    return new Response(null, { status: 302, headers: { location } });
+  }
+
+  function text({ bytes }: { bytes: Uint8Array }): string {
+    return new TextDecoder().decode(bytes);
+  }
+
+  it('returns the bytes that Trello sends', async () => {
+    const { client, sent } = setup([new Response('hello')]);
+
+    const file = await client.download(PATH, 100);
+
+    expect(text(file)).toBe('hello');
+    expect(file.complete).toBe(true);
+    expect(sent[0]?.url).toBe(`https://api.trello.com/1${PATH}`);
+    expect(sent[0]?.headers.get('authorization')).toContain(TOKEN);
+  });
+
+  it.each([STORAGE, 'https://trello-attachments.s3.amazonaws.com/abc/notes.txt?X-Amz-Signature=1'])(
+    'follows a redirect to %s without the credentials',
+    async (location) => {
+      const { client, sent } = setup([redirect(location), new Response('hello')]);
+
+      const file = await client.download(PATH, 100);
+
+      expect(text(file)).toBe('hello');
+      expect(sent.map(({ url }) => url)).toEqual([`https://api.trello.com/1${PATH}`, location]);
+      expect(sent[1]?.redirect).toBe('manual');
+      expect([...(sent[1]?.headers ?? [])]).toEqual([['accept', '*/*']]);
+      expect(sent[1]?.url).not.toContain(TOKEN);
+    },
+  );
+
+  it.each([
+    'https://evil.example/notes.txt',
+    'http://files.trello.com/notes.txt',
+    'https://files.trello.com.evil.example/notes.txt',
+    'https://other.trello.com/notes.txt',
+    'https://evil-files.trello.com/notes.txt',
+    'https://files.trello.com:8443/notes.txt',
+    'https://files.trello.com@evil.example/notes.txt',
+    'https://other-bucket.s3.amazonaws.com/notes.txt',
+    'https://api.trello.com/1/members/me',
+    '/1/members/me',
+    'https://[',
+  ])('refuses a redirect to %s', async (location) => {
+    const { client, sent } = setup([redirect(location)]);
+
+    expect((await failure(client.download(PATH, 100))).kind).toBe('unavailable');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('refuses a second redirect', async () => {
+    const { client, sent } = setup([redirect(STORAGE), redirect(STORAGE)]);
+
+    const error = await failure(client.download(PATH, 100));
+
+    expect(error.kind).toBe('unavailable');
+    expect(error.message).toContain('Open it in Trello');
+    expect(error.message).not.toContain('ry again');
+    expect(sent).toHaveLength(2);
+  });
+
+  it('does not blame the Trello account when the storage refuses', async () => {
+    const { client } = setup([redirect(STORAGE), new Response('<Error/>', { status: 403 })]);
+
+    const error = await failure(client.download(PATH, 100));
+
+    expect(error.kind).toBe('unavailable');
+    expect(error.message).toContain('storage');
+  });
+
+  it('stops reading at the limit', async () => {
+    let cancelled = false;
+    const endless = new ReadableStream<Uint8Array>({
+      pull: (controller) => controller.enqueue(new Uint8Array(64).fill(97)),
+      cancel: () => {
+        cancelled = true;
+      },
+    });
+    const { client } = setup([new Response(endless)]);
+
+    const file = await client.download(PATH, 100);
+
+    expect(text(file)).toBe('a'.repeat(100));
+    expect(file.complete).toBe(false);
+    expect(cancelled).toBe(true);
+  });
+
+  it('knows that a file of exactly the limit is complete', async () => {
+    const { client } = setup([new Response('a'.repeat(100))]);
+
+    expect((await client.download(PATH, 100)).complete).toBe(true);
+  });
+
+  it('counts the request to the storage', async () => {
+    const { client, sent } = setup([redirect(STORAGE)], { maxRequests: 1 });
+
+    expect((await failure(client.download(PATH, 100))).kind).toBe('budget_exceeded');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('reports a refusal from Trello like any other', async () => {
+    const { client } = setup([new Response('invalid token', { status: 401 })]);
+
+    expect((await failure(client.download(PATH, 100))).kind).toBe('unauthorized');
+  });
+});

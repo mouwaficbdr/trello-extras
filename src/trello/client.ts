@@ -21,6 +21,13 @@ const SLOW_LIMIT_WINDOW_MS = 900_000;
 
 const MAX_DETAIL_LENGTH = 200;
 
+/** Where Trello keeps uploaded files: the first two today, the last in older reports. */
+const STORAGE_HOSTS: ReadonlySet<string> = new Set([
+  'files.trello.com',
+  'files-dl.trello.com',
+  'trello-attachments.s3.amazonaws.com',
+]);
+
 const CHECK_FIRST = 'The change may have been applied. Check in Trello before trying again.';
 
 export type TrelloMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -30,6 +37,12 @@ export interface TrelloRequestOptions {
   query?: Record<string, string | number | boolean | undefined>;
   /** Sent as JSON. */
   body?: unknown;
+}
+
+export interface Download {
+  bytes: Uint8Array;
+  /** False when the file goes on after these bytes. */
+  complete: boolean;
 }
 
 export interface TrelloClientOptions {
@@ -78,11 +91,65 @@ export class TrelloClient {
     options: TrelloRequestOptions = {},
   ): Promise<T> {
     const url = buildUrl(path, options.query);
+    const { response, content } = await this.#call(method, path, url, options.body, readText);
+    if (!response.ok) this.#refuse(method, response.status, this.#detail(content));
+    if (content === '') return undefined as T;
+    try {
+      return JSON.parse(content) as T;
+    } catch {
+      throw unavailable(method, 'Trello sent an answer that is not JSON.', response.status);
+    }
+  }
+
+  /**
+   * Downloads the start of a file, up to a number of bytes.
+   * Trello may point to its file storage, which never receives the credentials.
+   *
+   * @throws {TrelloError}
+   */
+  async download(path: string, maxBytes: number): Promise<Download> {
+    const read = async (response: Response) =>
+      response.ok ? readBytes(response, maxBytes) : readText(response);
+
+    const { response, content } = await this.#call('GET', path, buildUrl(path), undefined, read);
+    if (typeof content !== 'string') return content;
+    if (response.status < 300 || response.status > 399) {
+      this.#refuse('GET', response.status, this.#detail(content));
+    }
+
+    const storage = storageUrl(response.headers.get('location'));
+    const stored = await this.#send('GET', storage, { accept: '*/*' }, undefined, read);
+    if (typeof stored.content !== 'string') return stored.content;
+    const { status } = stored.response;
+    if (status >= 300 && status < 400) {
+      throw new TrelloError(
+        'unavailable',
+        'Trello redirects this file more than once, which this server does not follow. Open it in Trello instead.',
+        status,
+      );
+    }
+    throw unavailable('GET', `The file storage of Trello did not send it (HTTP ${status}).`);
+  }
+
+  /** Sends a request to the API, again when it was rate-limited. */
+  async #call<T>(
+    method: TrelloMethod,
+    path: string,
+    url: string,
+    body: unknown,
+    read: (response: Response) => Promise<T>,
+  ): Promise<{ response: Response; content: T }> {
+    const headers: Record<string, string> = {
+      accept: 'application/json',
+      authorization: `OAuth oauth_consumer_key="${this.#apiKey}", oauth_token="${this.#token}"`,
+      ...(body !== undefined && { 'content-type': 'application/json' }),
+    };
     let waited = 0;
 
     for (let attempt = 0; ; attempt++) {
-      const { response, text } = await this.#send(method, url, options.body);
-      if (response.status !== 429) return this.#read<T>(method, response, text);
+      const answer = await this.#send(method, url, headers, body, read);
+      const { response } = answer;
+      if (response.status !== 429) return answer;
 
       const required = requiredWait(path, response.headers);
       const delay = required.retryAfter ?? RETRY_DELAYS_MS[attempt];
@@ -100,7 +167,14 @@ export class TrelloClient {
     }
   }
 
-  async #send(method: TrelloMethod, url: string, body: unknown) {
+  /** Sends one request, with these headers only. */
+  async #send<T>(
+    method: TrelloMethod,
+    url: string,
+    headers: Record<string, string>,
+    body: unknown,
+    read: (response: Response) => Promise<T>,
+  ): Promise<{ response: Response; content: T }> {
     if (this.remainingRequests < 1) {
       const count = this.#maxRequests;
       throw new TrelloError(
@@ -110,48 +184,22 @@ export class TrelloClient {
     }
     this.#sent++;
 
-    const headers: Record<string, string> = {
-      accept: 'application/json',
-      authorization: `OAuth oauth_consumer_key="${this.#apiKey}", oauth_token="${this.#token}"`,
-    };
-    const init: RequestInit = {
-      method,
-      headers,
-      // Following a redirect could hand the credentials to another host.
-      redirect: 'manual',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    };
-    if (body !== undefined) {
-      headers['content-type'] = 'application/json';
-      init.body = JSON.stringify(body);
-    }
-
     // Workers reject a fetch called as a method of another object.
     const send = this.#fetch;
     try {
-      const response = await send(url, init);
-      const text = await response.text().catch((error: unknown) => {
-        // The status of a refusal is enough to know that nothing changed.
-        if (response.ok) throw error;
-        return '';
+      const response = await send(url, {
+        method,
+        headers,
+        // Following a redirect could hand the credentials to another host.
+        redirect: 'manual',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        ...(body !== undefined && { body: JSON.stringify(body) }),
       });
-      return { response, text };
+      return { response, content: await read(response) };
     } catch {
       // The original error is dropped: it could quote the request headers.
       throw unavailable(method, 'Trello could not be reached.');
     }
-  }
-
-  #read<T>(method: TrelloMethod, response: Response, text: string): T {
-    if (response.ok) {
-      if (text === '') return undefined as T;
-      try {
-        return JSON.parse(text) as T;
-      } catch {
-        throw unavailable(method, 'Trello sent an answer that is not JSON.', response.status);
-      }
-    }
-    return this.#refuse(method, response.status, this.#detail(text));
   }
 
   #refuse(method: TrelloMethod, status: number, detail: string): never {
@@ -229,7 +277,7 @@ function readCredential(name: string, value: string | undefined): string {
   );
 }
 
-function buildUrl(path: string, query: TrelloRequestOptions['query']): string {
+function buildUrl(path: string, query?: TrelloRequestOptions['query']): string {
   if (!SAFE_PATH.test(path)) {
     throw new TrelloError(
       'invalid_input',
@@ -242,6 +290,47 @@ function buildUrl(path: string, query: TrelloRequestOptions['query']): string {
   }
   const search = params.toString();
   return `${BASE_URL}${path}${search === '' ? '' : `?${search}`}`;
+}
+
+async function readText(response: Response): Promise<string> {
+  return response.text().catch((error: unknown) => {
+    // The status of a refusal is enough to know that nothing changed.
+    if (response.ok) throw error;
+    return '';
+  });
+}
+
+async function readBytes(response: Response, maxBytes: number): Promise<Download> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  // Leaving the loop early cancels the rest of the transfer.
+  for await (const chunk of response.body ?? []) {
+    chunks.push(chunk);
+    size += chunk.length;
+    if (size > maxBytes) break;
+  }
+
+  const bytes = new Uint8Array(Math.min(size, maxBytes));
+  let offset = 0;
+  for (const chunk of chunks) {
+    const part = chunk.subarray(0, bytes.length - offset);
+    bytes.set(part, offset);
+    offset += part.length;
+  }
+  return { bytes, complete: size <= maxBytes };
+}
+
+/** Accepts a redirect to the file storage of Trello, and nothing else. */
+function storageUrl(location: string | null): string {
+  const url = URL.parse(location ?? '');
+  if (url?.protocol === 'https:' && url.port === '' && STORAGE_HOSTS.has(url.hostname)) {
+    return url.href;
+  }
+  const host = url?.hostname ? ` (${url.hostname.slice(0, MAX_DETAIL_LENGTH)})` : '';
+  throw new TrelloError(
+    'unavailable',
+    `Trello keeps this file at an address that this server does not know${host}, so it was not downloaded.`,
+  );
 }
 
 /**
