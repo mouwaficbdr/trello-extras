@@ -61,7 +61,7 @@ export function registerAttachmentTools(server: McpServer, trello: TrelloClient)
     {
       title: 'Attach a link to a card',
       description:
-        'Attach a web address to a Trello card, such as a document, a pull request or an image. The official Trello connector cannot add attachments. It does not upload files: the address must already exist.',
+        'Attach a web address to a Trello card, such as a document, a pull request or an image. The official Trello connector cannot add attachments. This cannot send a file from a device: the address must already exist. Trello may keep its own copy of an image used as the cover.',
       inputSchema: addInput,
       annotations: {
         readOnlyHint: false,

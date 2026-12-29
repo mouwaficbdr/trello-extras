@@ -36,7 +36,7 @@ Both start with [a Trello key and token](docs/trello-access.md).
 | `set_card_cover`          | Sets the cover of a card to a color or an attached image, or removes it.               |
 | `copy_card`               | Copies a card, whole or in part, to the same list or another one.                      |
 | `copy_checklist`          | Adds a copy of a checklist to one or more cards.                                       |
-| `add_attachment`          | Attaches a web address to a card. Does not upload files.                               |
+| `add_attachment`          | Attaches a web address to a card. Cannot send a file from a device.                    |
 | `read_attachment`         | Reads the text files and images attached to a card. Does not read PDF or Office files. |
 | `restore`                 | Brings back archived cards or lists, or reopens boards.                                |
 | `list_archived_lists`     | Shows the archived lists of a board.                                                   |
