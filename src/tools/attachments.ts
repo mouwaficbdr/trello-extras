@@ -2,7 +2,7 @@ import type { CallToolResult, McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import type { Download, TrelloClient } from '../trello/client.js';
 import { TrelloError } from '../trello/errors.js';
-import { findByName } from '../trello/names.js';
+import { findByName, type Matching } from '../trello/names.js';
 import { path } from '../trello/path.js';
 import { inline } from '../trello/text.js';
 import { answer } from './answer.js';
@@ -122,11 +122,12 @@ export function readCardAttachments(trello: TrelloClient, reference: string) {
 export function findAttachment(
   card: { attachments: readonly Attachment[] },
   reference: string,
+  matching: Matching = {},
 ): Attachment {
   if (card.attachments.length === 0) {
     throw new TrelloError('not_found', 'This card has no attachments.');
   }
-  return findByName(reference, card.attachments, { kind: 'attachment' });
+  return findByName(reference, card.attachments, { ...matching, kind: 'attachment' });
 }
 
 async function addAttachment(

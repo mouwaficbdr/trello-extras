@@ -9,7 +9,7 @@ const TOKEN = 'fake-token';
 type Reply = Response | Error | (() => Response | Promise<Response>);
 
 /** Answers each request with the next reply, and records what was sent. */
-function setup(replies: Reply[], options: { maxRequests?: number } = {}) {
+function setup(replies: Reply[], options: { maxRequests?: number; allowDeletes?: boolean } = {}) {
   const sent: Request[] = [];
   const queue = [...replies];
   const client = new TrelloClient({
@@ -47,6 +47,55 @@ async function failure(promise: Promise<unknown>): Promise<TrelloError> {
   throw error;
 }
 
+describe('deleting', () => {
+  it.each([
+    '/boards/abc',
+    '/BOARDS/abc',
+    '/organizations/abc',
+    '/%62oards/abc',
+    '/lists/abc',
+    '/members/abc',
+    '/tokens/abc',
+    '/boards/abc/labels/def',
+  ])('never sends DELETE %s', async (path) => {
+    const { client, sent } = setup([json({})], { allowDeletes: true });
+
+    expect(await failure(client.request('DELETE', path))).toMatchObject({ kind: 'invalid_input' });
+    expect(sent).toEqual([]);
+  });
+
+  it.each([
+    '/cards/abc',
+    '/cards/abc/attachments/def',
+    '/cards/abc/checkItem/def',
+    '/cards/abc/idMembers',
+    '/cards/abc/idMembers/def/ghi',
+    '/actions/abc',
+    '/checklists/abc',
+    '/labels/abc',
+  ])('sends DELETE %s only when deletions are allowed', async (path) => {
+    for (const options of [{}, { allowDeletes: false }]) {
+      const { client, sent } = setup([json({})], options);
+      const error = await failure(client.request('DELETE', path));
+      expect(error).toMatchObject({ kind: 'invalid_input' });
+      expect(error.message).toContain('ALLOW_DELETES');
+      expect(sent).toEqual([]);
+    }
+
+    const { client, sent } = setup([json({})], { allowDeletes: true });
+    await client.request('DELETE', path);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('always lets a member be taken off a card, which deletes nothing', async () => {
+    const { client, sent } = setup([json({})]);
+
+    await client.request('DELETE', '/cards/abc/idMembers/def');
+
+    expect(sent).toHaveLength(1);
+  });
+});
+
 describe('sending a request', () => {
   it('returns the parsed JSON', async () => {
     const { client } = setup([json({ id: 'abc', name: 'Card' })]);
@@ -60,7 +109,7 @@ describe('sending a request', () => {
   it('returns undefined for an empty success', async () => {
     const { client } = setup([new Response('')]);
 
-    expect(await client.request('DELETE', '/cards/abc')).toBeUndefined();
+    expect(await client.request('POST', '/lists/abc/archiveAllCards')).toBeUndefined();
   });
 
   it('signs with the Authorization header and keeps credentials out of the URL', async () => {

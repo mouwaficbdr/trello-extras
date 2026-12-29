@@ -19,6 +19,12 @@ const MAX_TOTAL_WAIT_MS = 12_000;
 const SLOW_LIMIT_PATH = /^\/(?:members\/[^/]+|search(?:\/members)?)$/;
 const SLOW_LIMIT_WINDOW_MS = 900_000;
 
+/** Takes someone off a card, which deletes nothing. */
+const UNASSIGN_PATH = /^\/cards\/[^/]+\/idMembers\/[^/]+$/;
+
+/** What can be deleted when that is allowed: never a board or a workspace. */
+const DELETABLE_PATH = /^\/(?:actions|cards|checklists|labels)\//;
+
 const MAX_DETAIL_LENGTH = 200;
 
 /** Where Trello keeps uploaded files: the first two today, the last in older reports. */
@@ -56,6 +62,8 @@ export interface TrelloClientOptions {
    * invocation, create one client per invocation and pass that cap.
    */
   maxRequests?: number;
+  /** Whether this client may delete for good. False by default. */
+  allowDeletes?: boolean;
 }
 
 export class TrelloClient {
@@ -64,6 +72,7 @@ export class TrelloClient {
   readonly #token: string;
   readonly #fetch: NonNullable<TrelloClientOptions['fetch']>;
   readonly #maxRequests: number;
+  readonly #allowDeletes: boolean;
   #sent = 0;
 
   constructor(options: TrelloClientOptions) {
@@ -71,6 +80,7 @@ export class TrelloClient {
     this.#token = readCredential('TRELLO_TOKEN', options.token);
     this.#fetch = options.fetch ?? ((input, init) => fetch(input, init));
     this.#maxRequests = options.maxRequests ?? Number.POSITIVE_INFINITY;
+    this.#allowDeletes = options.allowDeletes ?? false;
   }
 
   /** How many more HTTP requests this client may send. */
@@ -91,6 +101,7 @@ export class TrelloClient {
     options: TrelloRequestOptions = {},
   ): Promise<T> {
     const url = buildUrl(path, options.query);
+    if (method === 'DELETE') this.#ensureDeletable(path);
     const { response, content } = await this.#call(method, path, url, options.body, readText);
     if (!response.ok) this.#refuse(method, response.status, this.#detail(content));
     if (content === '') return undefined as T;
@@ -129,6 +140,19 @@ export class TrelloClient {
       );
     }
     throw unavailable('GET', `The file storage of Trello did not send it (HTTP ${status}).`);
+  }
+
+  #ensureDeletable(path: string): void {
+    if (UNASSIGN_PATH.test(path)) return;
+    if (!DELETABLE_PATH.test(path)) {
+      throw new TrelloError('invalid_input', 'This server never deletes this kind of item.');
+    }
+    if (!this.#allowDeletes) {
+      throw new TrelloError(
+        'invalid_input',
+        'Nothing was deleted: this server only deletes when ALLOW_DELETES is set to true.',
+      );
+    }
   }
 
   /** Sends a request to the API, again when it was rate-limited. */

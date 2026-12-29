@@ -20,7 +20,7 @@ export interface Named {
   name: string;
 }
 
-interface Matching {
+export interface Matching {
   /** When the items have an ARI, what they are. */
   kind?: IdKind;
   /** Whether part of a name is not enough, as for "done" and "Not done". */
