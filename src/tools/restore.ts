@@ -125,19 +125,16 @@ async function restore(
 
   const boards = await readBoards(trello, [...found.values()]);
   const lines = restored.map(({ item, label }) => {
-    const reason = whyHidden(item, boards);
+    const caveat = describeCaveat(item, boards);
     return `${label}: ${item.closed ? 'restored' : 'was not archived'}${
-      reason === undefined ? '' : `, but still hidden because ${reason}`
+      caveat === undefined ? '' : `, but ${caveat}`
     }`;
   });
 
   return report(lines, failures);
 }
 
-/**
- * Reads the boards of the lists, to say when one is closed. This only adds a
- * note about what is already done, so a failure here is not one to report.
- */
+/** Reads the boards of the lists, to say when one is closed. Leaves out those that it cannot read. */
 async function readBoards(
   trello: TrelloClient,
   items: readonly Item[],
@@ -154,12 +151,17 @@ async function readBoards(
 }
 
 /** An item does not show while what holds it is archived. */
-function whyHidden(
+function describeCaveat(
   { list, idBoard, ...item }: Item,
   boards: ReadonlyMap<string, Container>,
 ): string | undefined {
   const board = item.board ?? boards.get(idBoard ?? '');
-  if (board?.closed) return `its board ${quote(board.name)} (${board.id}) is closed`;
-  if (list?.closed) return `its list ${quote(list.name)} (${list.id}) is archived`;
+  if (board === undefined && idBoard !== undefined) {
+    return 'whether its board is open could not be checked';
+  }
+  if (board?.closed)
+    return `still hidden because its board ${quote(board.name)} (${board.id}) is closed`;
+  if (list?.closed)
+    return `still hidden because its list ${quote(list.name)} (${list.id}) is archived`;
   return undefined;
 }
