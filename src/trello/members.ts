@@ -1,3 +1,4 @@
+import { TrelloError } from './errors.js';
 import { parseId } from './ids.js';
 import { isSaidIn, words } from './names.js';
 import { inline, quote } from './text.js';
@@ -31,7 +32,8 @@ export function isMemberId(reference: string): boolean {
  * name as someone would say it, whole words only and in any order.
  * More than one result means that only the user can tell who is meant.
  *
- * @throws {TrelloError} When the reference is the ARI of something else.
+ * @throws {TrelloError} When the reference is the ARI of something else, or only
+ * the username of someone whose name is another one.
  */
 export function matchMembers(reference: string, candidates: readonly Member[]): Member[] {
   if (isMemberId(reference)) {
@@ -51,6 +53,12 @@ export function matchMembers(reference: string, candidates: readonly Member[]): 
   );
   const owner = candidates.find((member) => member.username.toLowerCase() === username);
   if (owner === undefined) return named;
+  if (named.length === 0) {
+    throw new TrelloError(
+      'invalid_input',
+      `Nobody here has this name, but it is the username of ${describeMembers([owner])}. Nothing was changed for this name. Ask whether this is who is meant, then use the @username.`,
+    );
+  }
 
   // Without the @, it may just as well be what someone else is called.
   return [owner, ...named.filter(({ id }) => id !== owner.id)];

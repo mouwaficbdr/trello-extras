@@ -454,6 +454,21 @@ describe('unassign_members', () => {
   });
 });
 
+it.each([
+  { tool: 'assign_members', on: [] },
+  { tool: 'unassign_members', on: [id(7)] },
+])('$tool changes nobody for a username without the @, and offers its owner', async (example) => {
+  const zoe = { id: id(7), fullName: 'Zoé', username: 'paul' };
+  trello.boards.set(BOARD, [ALICE, zoe]);
+  const card = addCard(1, 'Login', BOARD, [...example.on]);
+
+  const { text, isError } = await call(example.tool, { cards: [card.id], members: ['Paul'] });
+
+  expect(isError).toBe(true);
+  expect(text).toContain('"Zoé" (@paul)');
+  expect(trello.writes).toEqual([]);
+});
+
 describe('a username that is also the last name of someone else', () => {
   const PAUL = { id: id(5), fullName: 'Paul Martin', username: 'pmartin' };
   const STONE = { id: id(6), fullName: 'Bob Stone', username: 'martin' };

@@ -210,6 +210,16 @@ describe('add_board_member', () => {
     expect(trello.writes).toEqual([]);
   });
 
+  it('adds nobody for a username without the @, and offers its owner', async () => {
+    trello.workspaces.set(WORKSPACE, [ME, { ...ALICE, fullName: 'Zoé', username: 'paul' }]);
+
+    const { text, isError } = await add(['Paul']);
+
+    expect(isError).toBe(true);
+    expect(text).toContain('"Zoé" (@paul)');
+    expect(trello.writes).toEqual([]);
+  });
+
   it('says how to name someone who is not in the workspace', async () => {
     const { text, isError } = await add(['Carol']);
 
