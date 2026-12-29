@@ -36,7 +36,7 @@ const attachmentInput = z
   .string()
   .min(1)
   .max(500)
-  .describe('The attachment: its name as shown on the card, or its ID.');
+  .describe('The attachment: its name as shown on the card, its ARI or its ID.');
 
 const addInput = toolInput(
   z.object({

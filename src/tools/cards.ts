@@ -58,7 +58,9 @@ const coverInput = toolInput(
       .min(1)
       .max(500)
       .optional()
-      .describe('An image attached to the card to use as the cover: its whole name, or its ID.'),
+      .describe(
+        'An image attached to the card to use as the cover: its whole name, its ARI or its ID.',
+      ),
   }),
 );
 
