@@ -20,6 +20,11 @@ const SPELLED_OUT: Record<string, string> = {
   ı: 'i',
 };
 
+/** Whether the reference is the account itself. */
+export function isMe(reference: string): boolean {
+  return reference.trim().toLowerCase() === 'me';
+}
+
 /** Whether the reference is an ID or an ARI, which needs no list of people to be read. */
 export function isMemberId(reference: string): boolean {
   return /^\s*(?:ari:|[0-9a-f]{24}\s*$)/i.test(reference);
