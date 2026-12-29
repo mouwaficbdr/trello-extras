@@ -3,7 +3,14 @@ import * as z from 'zod'; // `{ z }` would add every zod locale to the Worker bu
 import type { TrelloClient } from '../trello/client.js';
 import { TrelloError } from '../trello/errors.js';
 import { parseId } from '../trello/ids.js';
-import { describeMembers, isMe, isMemberId, type Member, matchMembers } from '../trello/members.js';
+import {
+  describeMembers,
+  isMe,
+  isMemberId,
+  type Member,
+  matchMembers,
+  nameOf,
+} from '../trello/members.js';
 import { path } from '../trello/path.js';
 import { inline } from '../trello/text.js';
 import {
@@ -186,7 +193,7 @@ async function changeMembers(
     for (const member of changes) {
       const outcome = await batch.attempt(() => changeMember(trello, card, member, action));
       if ('error' in outcome) {
-        failures.push({ what: inline(member.fullName), where: label, error: outcome.error });
+        failures.push({ what: nameOf(member), where: label, error: outcome.error });
       } else {
         (outcome.value ? changed : unchanged).push(member);
       }
@@ -322,7 +329,7 @@ function describe(
   unchanged: Member[],
   action: Action,
 ): string | undefined {
-  const names = (members: Member[]) => members.map(({ fullName }) => inline(fullName)).join(', ');
+  const names = (members: Member[]) => members.map(nameOf).join(', ');
   const parts: string[] = [];
   if (changed.length > 0) {
     parts.push(`${action === 'assign' ? 'added' : 'removed'} ${names(changed)}`);
