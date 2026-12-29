@@ -12,6 +12,7 @@ const KINDS = {
   list: { label: 'a list', ariType: 'list' },
   member: { label: 'a member', ariType: 'user' },
   notification: { label: 'a notification', ariType: 'notification' },
+  workspace: { label: 'a workspace', ariType: 'workspace' },
 } as const;
 
 export type IdKind = keyof typeof KINDS;
