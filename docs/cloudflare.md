@@ -107,9 +107,9 @@ The server cannot delete anything for good unless you allow it. [Read what this 
 npx wrangler secret put ALLOW_DELETES
 ```
 
-It is not a secret, but saving it this way keeps it when you update the server. If Claude does not see the `delete_item` tool, remove the connector and add it again.
+It is not a secret, but saving it this way keeps it when you update the server. Then [refresh the list of tools](#refresh-the-list-of-tools) so that Claude sees the `delete_item` tool.
 
-Let your client ask you before each call of `delete_item`, and read the name in the call before you accept it. To turn deletions off again, run `npx wrangler secret delete ALLOW_DELETES`.
+Let your client ask you before each call of `delete_item`, and read the name in the call before you accept it. To turn deletions off again, run `npx wrangler secret delete ALLOW_DELETES`. The server then refuses them at once, even if Claude still lists the tool.
 
 ## Limits of the free plan
 
@@ -133,7 +133,7 @@ npm ci
 npx wrangler deploy
 ```
 
-The credentials are kept.
+The credentials are kept. Then [refresh the list of tools](#refresh-the-list-of-tools).
 
 **Change the access key.** Run `npx wrangler secret put MCP_ACCESS_KEY` with a new key. Then remove the connector from Claude and add it again, because Claude cannot edit the key of an existing connector.
 
@@ -142,6 +142,14 @@ The credentials are kept.
 **See what went wrong.** Run `npx wrangler tail`, then try again in Claude.
 
 **Remove everything.** Run `npx wrangler delete`, remove the connector from Claude, and [revoke the token](trello-access.md#revoke-access).
+
+### Refresh the list of tools
+
+Claude keeps the list of tools and their descriptions, and may not notice that the server changed. After an update, or when you allow deletions or turn them off:
+
+1. Open the [connectors page](https://claude.ai/customize/connectors) and select the connector.
+2. Open the **...** menu at the top of its page, and refresh the list of tools.
+3. Start a new conversation. In Claude Code, start a new session: one that you resume keeps the old list.
 
 ## If it does not work
 
