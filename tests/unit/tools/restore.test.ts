@@ -105,6 +105,20 @@ it('says that a list stays hidden when its board is closed', async () => {
   expect(trello.calls.filter(({ path }) => path === `/boards/${BOARD}`)).toHaveLength(1);
 });
 
+it.each([
+  ['no request is left', 2, () => {}],
+  ['Trello fails', 50, () => trello.fail(`GET /boards/${BOARD}`, 500)],
+])('says when the board of a list could not be checked because %s', async (_why, most, prepare) => {
+  trello.boardDetails.set(BOARD, { closed: true });
+  trello.lists.push({ id: id(201), name: 'Done', idBoard: BOARD, closed: true });
+  prepare();
+
+  const { text, isError } = await restore('list', [id(201)], most);
+
+  expect(isError).toBe(false);
+  expect(text).toBe('- "Done": restored, but whether its board is open could not be checked');
+});
+
 it('restores a board', async () => {
   trello.boardDetails.set(BOARD, { shortLink: 'board001', closed: true });
 
