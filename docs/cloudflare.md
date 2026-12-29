@@ -119,7 +119,7 @@ Let your client ask you before each call of `delete_item`, and read the name in 
 | 10 ms of CPU time per request  | Cloudflare may stop the request with error 1102.                                                                                                                         |
 | 50 requests to Trello per call | The tool asks for fewer items before changing anything. If Trello slows the server down during a call, the call can stop midway: the answer then says what was not done. |
 
-The CPU time has only been measured on a computer so far, not on Cloudflare. There, the first request after a quiet period sometimes took more than 10 ms, and the next ones much less. Cloudflare says that it tolerates a Worker that goes over the limit infrequently, without giving a figure. If you see error 1102, try again. If it keeps happening, please [open an issue](https://github.com/mouwaficbdr/trello-extras/issues), and [run the server on your computer](local.md), where this limit does not exist.
+The server does go over the 10 ms at times, probably mostly on the first request after a quiet period and with large images. Cloudflare says that it tolerates this when it is infrequent, without giving a figure. During a day of tests on the free plan, in December 2026, one request in ten took 18 ms or more, and Cloudflare stopped none of the 144. The start of the server has been made lighter since. If you see error 1102, try again. If it keeps happening, please [open an issue](https://github.com/mouwaficbdr/trello-extras/issues), and [run the server on your computer](local.md), where this limit does not exist.
 
 These are Cloudflare's [limits](https://developers.cloudflare.com/workers/platform/limits/) in December 2026.
 
