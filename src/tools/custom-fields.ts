@@ -13,11 +13,11 @@ import { toolInput } from './input.js';
 const setInput = toolInput(
   z.object({
     card: cardInput,
-    field: z.string().min(1).max(200).describe('The custom field: its name, or its ID.'),
+    field: z.string().min(1).max(200).describe('The custom field: its whole name, or its ID.'),
     value: z
       .union([z.string().max(16_384), z.number(), z.boolean(), z.null()])
       .describe(
-        'The new value, according to the type of the field: a text, a number, true or false for a checkbox, the name of the option for a dropdown, or for a date an ISO 8601 time with its UTC offset, such as 2027-01-15T09:00:00+01:00. null empties the field.',
+        'The new value, according to the type of the field: a text, a number, true or false for a checkbox, the whole name of the option for a dropdown, or for a date an ISO 8601 time with its UTC offset, such as 2027-01-15T09:00:00+01:00. null empties the field.',
       ),
   }),
 );
@@ -28,7 +28,7 @@ export function registerCustomFieldTools(server: McpServer, trello: TrelloClient
     {
       title: 'Set a custom field',
       description:
-        'Set or empty a custom field of a Trello card, such as a priority, an estimate or a status that the board defines. The official Trello connector can only read custom fields. No need to look anything up first: the field and the option are found by name, ignoring case and accents. A name that matches several is never guessed, and part of the name of an option is not enough; the result lists the choices, so ask the user which one.',
+        'Set or empty a custom field of a Trello card, such as a priority, an estimate or a status that the board defines. The official Trello connector can only read custom fields. No need to look anything up first: the field and the option are found by name, ignoring case and accents. Part of a name is not enough, and a name that matches several is never guessed; the result lists the choices, so ask the user which one.',
       inputSchema: setInput,
       annotations: {
         readOnlyHint: false,
@@ -93,7 +93,10 @@ async function setCustomField(
     );
   }
 
-  const field = findByName(input.field, definitions.map(readField), { kind: 'customField' });
+  const field = findByName(input.field, definitions.map(readField), {
+    kind: 'customField',
+    whole: true,
+  });
   const { body, shown } = toChange(field, input.value);
   await trello.request('PUT', path`/cards/${card.id}/customField/${field.id}/item`, { body });
   return answer(`${labelOf(card)}: ${quote(field.name)} is now ${shown}.`);
