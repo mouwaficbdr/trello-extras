@@ -38,7 +38,7 @@ const deleteInput = toolInput(
       .min(1)
       .max(MAX_NAME)
       .describe(
-        `What the item is called now, so that the user can see what is about to be deleted: its whole name, the text of a comment, or the color of a label without a name. Only a comment can be cut, after at least ${ASKED_START} characters, and must then end with "...". Nothing is deleted if it does not match.`,
+        `What the item is called now, so that the user can see what is about to be deleted: its whole name, the text of a comment, or the color of a label without a name ("no color" if it has none). Only a comment can be cut, after at least ${ASKED_START} characters, and must then end with "...". Nothing is deleted if it does not match.`,
       ),
     card: z
       .string()

@@ -77,8 +77,7 @@ export function registerListTools(server: McpServer, trello: TrelloClient): void
     'archive_all_cards',
     {
       title: 'Archive all the cards of a list',
-      description:
-        'Archive every card of a Trello list, in one step, and keep the list. Use this instead of archiving the cards one by one with the official Trello connector. The result gives the cards that restore needs to undo this.',
+      description: `Archive every card of a Trello list, in one step, and keep the list. Use this instead of archiving the cards one by one with the official Trello connector. The result gives the cards that restore needs to undo this, but only the first ${MAX_LISTED} of a longer list.`,
       inputSchema: archiveInput,
       annotations: {
         readOnlyHint: false,
