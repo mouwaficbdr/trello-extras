@@ -28,7 +28,7 @@ export interface FakeBoardDetails {
   shortLink?: string;
   closed?: boolean;
   idOrganization?: string | null;
-  memberships?: { idMember: string; memberType: string }[];
+  memberships?: { idMember: string; memberType: string; deactivated?: boolean }[];
 }
 
 export interface FakeNotification {
@@ -125,6 +125,8 @@ export class FakeTrello {
   /** People with an account who share nothing with this one. */
   readonly strangers: FakeMember[] = [];
   readonly invited: string[] = [];
+  /** What Trello says about the visibility of a new board. */
+  newBoardPrefs: { permissionLevel: string } | undefined = { permissionLevel: 'private' };
   readonly notifications: FakeNotification[] = [];
   readonly violations: string[] = [];
   readonly calls: Call[] = [];
@@ -256,7 +258,11 @@ export class FakeTrello {
 
   #copyBoard(query: Record<string, string>): Response {
     const copy = { id: id(9002), shortLink: 'copy0001', name: query.name };
-    return Response.json({ ...copy, shortUrl: `https://trello.com/b/${copy.shortLink}` });
+    return Response.json({
+      ...copy,
+      shortUrl: `https://trello.com/b/${copy.shortLink}`,
+      prefs: this.newBoardPrefs,
+    });
   }
 
   #answerBoard(

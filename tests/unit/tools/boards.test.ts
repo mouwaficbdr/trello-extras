@@ -61,6 +61,42 @@ describe('copy_board', () => {
     });
   });
 
+  it('copies a public template into the workspace asked for', async () => {
+    const { isError } = await copy({
+      board: BOARD,
+      workspace: `ari:cloud:trello::workspace/${id(301)}`,
+    });
+
+    expect(isError).toBe(false);
+    expect(trello.calls.at(-1)?.query.idOrganization).toBe(id(301));
+  });
+
+  it.each([401, 403, 400])(
+    'explains a refusal (HTTP %i) in the workspace of the original',
+    async (status) => {
+      trello.fail('POST /boards', status, 'unauthorized org access');
+
+      const { text, isError } = await copy({ board: BOARD });
+
+      expect(isError).toBe(true);
+      expect(text).toContain('unauthorized org access');
+      expect(text).toContain('in the workspace of the original board');
+      expect(text).toContain('give one of theirs as workspace');
+    },
+  );
+
+  it.each([
+    [{ permissionLevel: 'org' }, 'Its visibility is "org", not private: tell the user.'],
+    [undefined, 'Trello was asked to make it private, but did not confirm it.'],
+  ])('does not claim that the copy is private when Trello answers %j', async (prefs, expected) => {
+    trello.newBoardPrefs = prefs;
+
+    const { text } = await copy({ board: BOARD });
+
+    expect(text).toContain(expected);
+    expect(text).not.toContain('The copy is private');
+  });
+
   it('copies a board that has no workspace', async () => {
     trello.boardDetails.set(BOARD, { shortLink: 'board001', idOrganization: null });
 
@@ -150,6 +186,16 @@ describe('add_board_member', () => {
 
     expect(text).toContain('- sam@example.com: invited to Product as normal, by email\nFailed:\n');
     expect(text).toContain('- checking that nobody already on the board changed role: Trello did');
+  });
+
+  it('says when someone on the board is deactivated', async () => {
+    trello.boardDetails.set(BOARD, {
+      memberships: [{ idMember: ALICE.id, memberType: 'normal', deactivated: true }],
+    });
+
+    const { text } = await add([ALICE.id]);
+
+    expect(text).toContain('already on Product as normal, but deactivated, left as is');
   });
 
   it('never guesses between two people', async () => {

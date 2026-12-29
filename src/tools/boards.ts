@@ -29,6 +29,14 @@ const copyInput = toolInput(
       .max(16_384)
       .optional()
       .describe('The name of the copy. By default, the same name.'),
+    workspace: z
+      .string()
+      .min(1)
+      .max(500)
+      .optional()
+      .describe(
+        'The workspace of the copy: ARI or ID. By default, the one of the original board. Give one of the workspaces of the user to copy a public template.',
+      ),
     keep_cards: z
       .boolean()
       .default(true)
@@ -59,7 +67,7 @@ export function registerBoardTools(server: McpServer, trello: TrelloClient): voi
     {
       title: 'Copy a board',
       description:
-        'Copy a Trello board, such as a template, to a new private board in the same workspace. The official Trello connector cannot copy a board. Each call makes one more copy.',
+        'Copy a Trello board, such as a template, to a new private board, in the same workspace or in another one. The official Trello connector cannot copy a board. Each call makes one more copy.',
       inputSchema: copyInput,
       annotations: {
         readOnlyHint: false,
@@ -94,13 +102,20 @@ interface Board {
   name: string;
   shortUrl: string;
   idOrganization: string | null;
-  memberships: { idMember: string; memberType: string }[];
+  memberships: { idMember: string; memberType: string; deactivated?: boolean }[];
 }
 
 async function copy(
   trello: TrelloClient,
-  input: { board: string; name?: string | undefined; keep_cards: boolean },
+  input: {
+    board: string;
+    name?: string | undefined;
+    workspace?: string | undefined;
+    keep_cards: boolean;
+  },
 ): Promise<CallToolResult> {
+  const workspace =
+    input.workspace === undefined ? undefined : parseId('workspace', input.workspace);
   // The copy needs the full ID of the board, which a short link is not.
   const source = await trello.request<Board>(
     'GET',
@@ -108,18 +123,39 @@ async function copy(
     { query: { fields: 'name,idOrganization' } },
   );
   const name = input.name ?? source.name;
-  const created = await trello.request<Board>('POST', '/boards', {
-    query: {
-      name,
-      idBoardSource: source.id,
-      idOrganization: source.idOrganization ?? undefined,
-      keepFromSource: input.keep_cards ? 'cards' : 'none',
-      prefs_permissionLevel: 'private',
+  const request = trello.request<{ shortUrl: string; prefs?: { permissionLevel?: string } }>(
+    'POST',
+    '/boards',
+    {
+      query: {
+        name,
+        idBoardSource: source.id,
+        idOrganization: workspace ?? source.idOrganization ?? undefined,
+        keepFromSource: input.keep_cards ? 'cards' : 'none',
+        prefs_permissionLevel: 'private',
+      },
     },
+  );
+  const created = await request.catch((error: unknown) => {
+    const refused =
+      error instanceof TrelloError && (error.kind === 'forbidden' || error.kind === 'rejected');
+    if (!refused || workspace !== undefined || source.idOrganization === null) throw error;
+    // Anyone can read a public template, but not add a board next to it.
+    throw new TrelloError(
+      error.kind,
+      `${error.message} The copy was to be made in the workspace of the original board. If the user is not a member of it, give one of theirs as workspace.`,
+      error.status,
+    );
   });
   return answer(
-    `Copied ${inline(source.name)}, ${input.keep_cards ? 'with' : 'without'} its cards, to the new board ${inline(name)} (${created.shortUrl}). The copy is private.`,
+    `Copied ${inline(source.name)}, ${input.keep_cards ? 'with' : 'without'} its cards, to the new board ${inline(name)} (${created.shortUrl}). ${describeVisibility(created.prefs?.permissionLevel)}`,
   );
+}
+
+function describeVisibility(level: string | undefined): string {
+  if (level === 'private') return 'The copy is private.';
+  if (level === undefined) return 'Trello was asked to make it private, but did not confirm it.';
+  return `Its visibility is ${JSON.stringify(inline(level))}, not private: tell the user.`;
 }
 
 async function addMembers(
@@ -171,7 +207,9 @@ async function addMembers(
     const current = target.memberships.find(({ idMember }) => idMember === person.id);
     if (current) {
       // Adding them again would replace their role.
-      lines.push(`${label}: already on ${boardName} as ${current.memberType}, left as is`);
+      lines.push(
+        `${label}: already on ${boardName} as ${current.memberType}${current.deactivated ? ', but deactivated' : ''}, left as is`,
+      );
       continue;
     }
     const outcome = await batch.attempt(() =>
