@@ -4,7 +4,15 @@ import type { TrelloClient } from '../trello/client.js';
 import { parseId } from '../trello/ids.js';
 import { path } from '../trello/path.js';
 import { inline } from '../trello/text.js';
-import { Batch, ensureBudget, type Failure, mapConcurrently, report, unique } from './batch.js';
+import {
+  Batch,
+  ensureBudget,
+  type Failure,
+  mapConcurrently,
+  report,
+  settle,
+  unique,
+} from './batch.js';
 import { toolInput } from './input.js';
 
 /** Each item takes two requests, and Workers Free allows 50 in one call. */
@@ -56,9 +64,12 @@ interface Item {
   closed: boolean;
   /** Lists have none. */
   shortUrl?: string;
+  /** Only on lists. */
+  idBoard?: string;
+  /** Only on cards, until the boards of the lists are read. */
+  board?: Container;
   /** Only on cards. */
   list?: Container;
-  board?: Container;
 }
 
 const ROUTES = {
@@ -71,7 +82,7 @@ const ROUTES = {
       board_fields: 'name,closed',
     },
   },
-  list: { path: (id: string) => path`/lists/${id}`, query: { fields: 'name,closed' } },
+  list: { path: (id: string) => path`/lists/${id}`, query: { fields: 'name,closed,idBoard' } },
   board: { path: (id: string) => path`/boards/${id}`, query: { fields: 'name,shortUrl,closed' } },
 };
 
@@ -97,7 +108,7 @@ async function restore(
     else failures.push({ what: `${kind} ${JSON.stringify(reference)}`, error: outcome.error });
   });
 
-  const lines = await mapConcurrently([...found.values()], async (item) => {
+  const results = await mapConcurrently([...found.values()], async (item) => {
     const label = `${inline(item.name)}${item.shortUrl ? ` (${item.shortUrl})` : ''}`;
     if (item.closed) {
       const outcome = await batch.attempt(() =>
@@ -108,20 +119,46 @@ async function restore(
         return undefined;
       }
     }
-    const reason = whyHidden(item);
+    return { item, label };
+  });
+  const restored = results.filter((result) => result !== undefined);
+
+  const boards = await readBoards(trello, [...found.values()]);
+  const lines = restored.map(({ item, label }) => {
+    const reason = whyHidden(item, boards);
     return `${label}: ${item.closed ? 'restored' : 'was not archived'}${
       reason === undefined ? '' : `, but still hidden because ${reason}`
     }`;
   });
 
-  return report(
-    lines.filter((line) => line !== undefined),
-    failures,
-  );
+  return report(lines, failures);
 }
 
-/** A card does not show on its board while what holds it is archived. */
-function whyHidden({ list, board }: Item): string | undefined {
+/**
+ * Reads the boards of the lists, to say when one is closed. This only adds a
+ * note about what is already done, so a failure here is not one to report.
+ */
+async function readBoards(
+  trello: TrelloClient,
+  items: readonly Item[],
+): Promise<Map<string, Container>> {
+  const boards = new Map<string, Container>();
+  const ids = items.map(({ idBoard }) => idBoard).filter((id) => id !== undefined);
+  await mapConcurrently(unique(ids), async (id) => {
+    const outcome = await settle(() =>
+      trello.request<Container>('GET', path`/boards/${id}`, { query: { fields: 'name,closed' } }),
+    );
+    if ('value' in outcome) boards.set(id, outcome.value);
+  });
+  return boards;
+}
+
+/** An item does not show while what holds it is archived. */
+function whyHidden(
+  { list, idBoard, ...item }: Item,
+  boards: ReadonlyMap<string, Container>,
+): string | undefined {
+  const board = item.board ?? boards.get(idBoard ?? '');
   if (board?.closed) return `its board ${inline(board.name)} (${board.id}) is closed`;
   if (list?.closed) return `its list ${inline(list.name)} (${list.id}) is archived`;
   return undefined;
