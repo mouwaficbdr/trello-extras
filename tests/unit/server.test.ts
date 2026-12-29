@@ -66,6 +66,13 @@ test('describes every tool to the client', async () => {
   }
 });
 
+test('does not call an invitation idempotent, because Trello may send it again', async () => {
+  const { tools } = await (await connect()).listTools();
+
+  const { annotations } = tools.find(({ name }) => name === 'add_board_member') ?? {};
+  expect(annotations?.idempotentHint).toBe(false);
+});
+
 test('adds the deletion tool only on request', async () => {
   const names = async (settings?: Record<string, string>) =>
     (await (await connect(settings)).listTools()).tools.map(({ name }) => name);
