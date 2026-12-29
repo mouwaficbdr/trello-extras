@@ -1,13 +1,43 @@
 import { createMcpHandler } from '@modelcontextprotocol/server';
+import { isAuthorized, readAccessKey } from './access.js';
 import { type Env, loadOptions } from './config.js';
 import { createServer } from './server.js';
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (new URL(request.url).pathname !== '/mcp') {
-      return new Response('Not found', { status: 404 });
+    switch (new URL(request.url).pathname) {
+      case '/health':
+        return Response.json({ status: 'ok' });
+      case '/mcp':
+        return serveMcp(request, env);
+      default:
+        return refuse(404, 'Not found.');
     }
-    const options = loadOptions(env);
-    return createMcpHandler(() => createServer(options)).fetch(request);
   },
 };
+
+async function serveMcp(request: Request, env: Env): Promise<Response> {
+  let accessKey: string;
+  let options: ReturnType<typeof loadOptions>;
+  try {
+    accessKey = readAccessKey(env.MCP_ACCESS_KEY);
+    options = loadOptions(env);
+  } catch (error) {
+    console.error(`Refusing to serve: ${error instanceof Error ? error.message : 'unknown error'}`);
+    return refuse(503, 'This server is not configured. Its logs say what is missing.');
+  }
+
+  if (!(await isAuthorized(request.headers, accessKey))) {
+    return refuse(
+      401,
+      'Missing or wrong access key. Send it as "Authorization: Bearer <key>" or "x-api-key: <key>".',
+      { 'www-authenticate': 'Bearer' },
+    );
+  }
+
+  return createMcpHandler(() => createServer(options)).fetch(request);
+}
+
+function refuse(status: number, error: string, headers: Record<string, string> = {}): Response {
+  return Response.json({ error }, { status, headers });
+}
