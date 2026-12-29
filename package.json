@@ -1,6 +1,6 @@
 {
   "name": "trello-extras",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "MCP server that adds what the official Trello connector cannot do yet",
   "license": "MIT",
