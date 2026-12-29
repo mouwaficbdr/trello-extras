@@ -3,7 +3,8 @@ import { isAuthorized, readAccessKey } from './access.js';
 import { type Env, loadOptions } from './config.js';
 import { createServer } from './server.js';
 import { TrelloClient } from './trello/client.js';
-import { warmUp } from './warm-up.js';
+import { TrelloError } from './trello/errors.js';
+import { warmUp, warmUpHttp } from './warm-up.js';
 
 /** What Workers Free allows one invocation to send. */
 const MAX_SUBREQUESTS = 50;
@@ -24,12 +25,21 @@ export default {
 };
 
 /**
- * Warms up a server that never sees a request or a secret, then drops it.
+ * Runs the code that a request goes through, without a real request or a secret.
  * It is async so that no failure in here can keep the Worker from starting.
  */
 async function prepare(): Promise<void> {
   const trello = new TrelloClient({ apiKey: 'warm-up', token: 'warm-up', maxRequests: 0 });
-  await warmUp(createServer({ trello, allowDeletes: true }));
+  const newServer = () => createServer({ trello, allowDeletes: true });
+  await warmUp(newServer());
+  await warmUpHttp(newServer);
+  await isAuthorized(new Headers({ authorization: 'Bearer warm-up' }), 'warm-up');
+  try {
+    await trello.request('GET', '/members/me', { query: { fields: 'id' } });
+  } catch (error) {
+    // The expected end, because this client may not send anything.
+    if (!(error instanceof TrelloError && error.kind === 'budget_exceeded')) throw error;
+  }
 }
 
 async function serveMcp(request: Request, env: Env): Promise<Response> {
