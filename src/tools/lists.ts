@@ -9,7 +9,7 @@ import { answer } from './answer.js';
 import { ensureBudget } from './batch.js';
 import { copyNameInput, nameOfCopy } from './copy-name.js';
 import { toolInput } from './input.js';
-import { type List, readList, readOpenList } from './list.js';
+import { type List, readList, readOpenBoard, readOpenList } from './list.js';
 import { MAX_RESTORED } from './restore.js';
 
 const MAX_LISTED = 200;
@@ -164,13 +164,18 @@ async function copy(
   trello: TrelloClient,
   input: { list: string; name?: string | undefined },
 ): Promise<CallToolResult> {
-  const source = await readList(trello, parseId('list', input.list));
+  const id = parseId('list', input.list);
+  // The list, its board, and the copy.
+  ensureBudget(trello, 3);
+  const source = await readList(trello, id);
   const name = nameOfCopy(input.name, source.name);
-  const created = await trello.request<Pick<List, 'id'>>('POST', '/lists', {
+  // An archived list can be copied: it may serve as a template.
+  await readOpenBoard(trello, source);
+  const created = await trello.request<{ id: string; closed?: boolean }>('POST', '/lists', {
     query: { name, idBoard: source.idBoard, idListSource: source.id },
   });
   return answer(
-    `Copied ${quote(source.name)}, with its cards, to the new list ${quote(name)} (${created.id}).`,
+    `Copied ${quote(source.name)}, with its cards, to the new list ${quote(name)} (${created.id}).${created.closed ? ' The copy is archived too: use restore with its ID to show it.' : ''}`,
   );
 }
 

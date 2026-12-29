@@ -261,6 +261,8 @@ export class FakeTrello {
   readonly invited: string[] = [];
   /** What Trello says about the visibility of a new board. */
   newBoardPrefs: { permissionLevel: string } | undefined = { permissionLevel: 'private' };
+  /** Whether Trello says that a new list is archived. Undefined when it does not say. */
+  newListClosed: boolean | undefined;
   readonly notifications: FakeNotification[] = [];
   readonly customFields = new Map<string, FakeField[]>();
   readonly checklists: FakeChecklist[] = [];
@@ -427,7 +429,7 @@ export class FakeTrello {
     if (path === '/lists') {
       const copy = { id: id(9001), name: query.name ?? '', idBoard: query.idBoard ?? '' };
       this.lists.push({ ...copy, closed: false });
-      return Response.json(copy);
+      return Response.json({ ...copy, closed: this.newListClosed });
     }
     const list = this.lists.find((known) => known.id === reference);
     if (list === undefined) return notFound();
