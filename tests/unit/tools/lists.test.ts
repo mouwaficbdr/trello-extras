@@ -221,26 +221,26 @@ describe('copy_list', () => {
 
     expect(isError).toBe(true);
     expect(text).toContain(reason);
+    expect(text).not.toContain('another list');
     expect(trello.writes).toEqual([]);
   });
 
   it.each([
-    [true, true],
-    [false, false],
-    [undefined, false],
-  ])(
-    'copies an archived list, and when Trello answers closed: %s, says archived: %s',
-    async (closed, said) => {
-      archive(DOING);
-      trello.newListClosed = closed;
+    [true, ' The copy is archived: use restore to show it.'],
+    [false, ''],
+    [undefined, ' The original is archived, and Trello did not say whether the copy is too.'],
+  ])('copies an archived list, and reports closed: %s', async (closed, said) => {
+    archive(DOING);
+    trello.newListClosed = closed;
 
-      const { text, isError } = await call('copy_list', { list: DOING });
+    const { text, isError } = await call('copy_list', { list: DOING });
 
-      expect(isError).toBe(false);
-      expect(trello.writes).toHaveLength(1);
-      expect(text.includes('The copy is archived too')).toBe(said);
-    },
-  );
+    expect(isError).toBe(false);
+    expect(trello.writes).toHaveLength(1);
+    expect(text).toBe(
+      `Copied "Doing", with its cards, to the new list "Doing" (${id(9001)}).${said}`,
+    );
+  });
 
   it('refuses before any request when too few are left', async () => {
     const { text, isError } = await callTool(trello.client({ maxRequests: 2 }), 'copy_list', {

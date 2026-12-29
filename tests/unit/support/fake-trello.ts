@@ -271,7 +271,7 @@ export class FakeTrello {
   /** The answer to each download, by path. */
   readonly files = new Map<string, () => Response>();
   /** Turns off some effects of a write that Trello accepts. */
-  readonly ignored = new Set<'cover' | 'start' | 'due' | 'dueComplete'>();
+  readonly ignored = new Set<'cover' | 'start' | 'due' | 'dueComplete' | 'idList'>();
   readonly violations: string[] = [];
   readonly calls: Call[] = [];
   me: FakeMember = { id: id(1), fullName: 'Me Myself', username: 'me_myself' };
@@ -563,7 +563,7 @@ export class FakeTrello {
       id: id(8000 + this.cards.length),
       shortLink: `copy000${this.cards.length}`,
       name: String(body.name ?? ''),
-      idList: body.idList,
+      ...(!this.ignored.has('idList') && { idList: body.idList }),
     };
     this.cards.push(copy);
     return Response.json(this.#show(copy, {}));

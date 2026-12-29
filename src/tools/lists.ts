@@ -9,7 +9,7 @@ import { answer } from './answer.js';
 import { ensureBudget } from './batch.js';
 import { copyNameInput, nameOfCopy } from './copy-name.js';
 import { toolInput } from './input.js';
-import { type List, readList, readOpenBoard, readOpenList } from './list.js';
+import { describeArchivedCopy, type List, readList, readOpenBoard, readOpenList } from './list.js';
 import { MAX_RESTORED } from './restore.js';
 
 const MAX_LISTED = 200;
@@ -175,7 +175,7 @@ async function copy(
     query: { name, idBoard: source.idBoard, idListSource: source.id },
   });
   return answer(
-    `Copied ${quote(source.name)}, with its cards, to the new list ${quote(name)} (${created.id}).${created.closed ? ' The copy is archived too: use restore with its ID to show it.' : ''}`,
+    `Copied ${quote(source.name)}, with its cards, to the new list ${quote(name)} (${created.id}).${describeArchivedCopy(source, created)}`,
   );
 }
 

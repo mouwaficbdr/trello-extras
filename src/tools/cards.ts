@@ -19,7 +19,7 @@ import {
 } from './card.js';
 import { momentInput, showDate } from './dates.js';
 import { type InputOf, toolInput } from './input.js';
-import { readOpenList } from './list.js';
+import { describeArchivedCopy, readOpenList } from './list.js';
 
 const COLORS = [
   ...(['pink', 'yellow', 'lime', 'blue', 'black'] as const),
@@ -277,22 +277,33 @@ async function copyCard(
   const list = input.list === undefined ? undefined : parseId('list', input.list);
   // The card, the list that receives the copy, its board, and the copy.
   ensureBudget(trello, 4);
-  const card = await readCard<CardSummary & { idList: string }>(trello, input.card, {
-    fields: 'name,shortUrl,idList',
-  });
-  const target = await readOpenList(trello, list ?? card.idList);
-  const copy = await trello.request<CardSummary>('POST', '/cards', {
-    // In the body, because Trello refuses the long address that a long name makes.
-    body: {
-      idCardSource: card.id,
-      idList: target.id,
-      name: input.name ?? card.name,
-      keepFromSource: input.keep?.join(',') ?? 'all',
-      pos: input.position,
+  const card = await readCard<CardSummary & { idList: string; closed: boolean }>(
+    trello,
+    input.card,
+    {
+      fields: 'name,shortUrl,idList,closed',
     },
-  });
+  );
+  const target = await readOpenList(trello, list ?? card.idList);
+  const copy = await trello.request<CardSummary & { idList?: string; closed?: boolean }>(
+    'POST',
+    '/cards',
+    {
+      // In the body, because Trello refuses the long address that a long name makes.
+      body: {
+        idCardSource: card.id,
+        idList: target.id,
+        name: input.name ?? card.name,
+        keepFromSource: input.keep?.join(',') ?? 'all',
+        pos: input.position,
+      },
+    },
+  );
+  const place = `in the list ${quote(target.name)} of the board ${quote(target.board.name)}`;
+  const where =
+    copy.idList === target.id ? place : `but Trello did not confirm that it is ${place}`;
   return answer(
-    `Copied ${labelOf(card)} to ${labelOf(copy)}, in the list ${quote(target.name)} of the board ${quote(target.board.name)}.`,
+    `Copied ${labelOf(card)} to ${labelOf(copy)}, ${where}.${describeArchivedCopy(card, copy)}`,
   );
 }
 
