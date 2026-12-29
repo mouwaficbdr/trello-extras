@@ -20,7 +20,6 @@ describe('matchMembers', () => {
     ['a missing hyphen', 'jean luc', JEAN_LUC],
     ['a missing apostrophe', 'n dour', JEAN_LUC],
     ['a hyphenated name run together', 'jeanluc ndour', JEAN_LUC],
-    ['a username', 'h_oe', HELENE],
     ['a username with @', '@AliceM', ALICE],
     ['an ID', ALICE.id.toUpperCase(), ALICE],
     ['an ARI', `ari:cloud:trello::user/${ALICE.id}`, ALICE],
@@ -67,6 +66,13 @@ describe('matchMembers', () => {
 
       expect(matchMembers('martin', [alice, JEAN_LUC])).toEqual([alice]);
     });
+  });
+
+  it('offers the owner of a username said without the @, and does not choose them', () => {
+    const zoe = { id: 'e'.repeat(24), fullName: 'Zoé', username: 'paul' };
+
+    expect(() => matchMembers('Paul', [ALICE, zoe])).toThrow('"Zoé" (@paul)');
+    expect(matchMembers('@paul', [ALICE, zoe])).toEqual([zoe]);
   });
 
   it('rejects the ARI of something that is not a member', () => {
