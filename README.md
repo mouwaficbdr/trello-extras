@@ -49,7 +49,7 @@ Both start with [a Trello key and token](docs/trello-access.md).
 | `mark_notifications_read` | Marks notifications as read. Needs a token with the `account` scope.                   |
 | `delete_item`             | Deletes one item for good. Off by default: see [Deletions](#deletions).                |
 
-Cards and boards can be given by URL, short link, ID or the identifiers that the official connector returns. People, custom fields and attachments can be given by name: when a name matches several of them, nothing is changed and the answer lists them.
+Cards and boards can be given by URL, short link, ID or the identifiers that the official connector returns. People, custom fields and attachments can be given by name: when a name matches several of them, nothing is changed and the answer lists them. A custom field, and an image to use as a cover, need their whole name. To read an attachment, part of its name is enough. For a person, a first or last name is enough, and a username needs its `@`.
 
 ### Deletions
 
@@ -57,7 +57,7 @@ As installed, the server cannot delete anything for good. If you want Claude to 
 
 - Nobody can bring back what it deletes. To put a card away, archive it instead.
 - Deleting a label removes it from its board and from every card.
-- Each call has to give the whole current name of the item, accents included, so that you can see what is about to go. For a long comment, its first 30 characters followed by `...` are enough. For a label without a name, it is the color. If the name does not match, nothing is deleted.
+- Each call has to give the whole current name of the item, accents included, so that you can see what is about to go. For a long comment, its first 30 characters followed by `...` are enough. For a label without a name, it is the color, or `no color` when it has none. If the name does not match, nothing is deleted.
 - It can never delete a board or a workspace.
 
 ## Contributing and security
