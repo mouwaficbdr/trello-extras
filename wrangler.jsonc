@@ -3,5 +3,12 @@
   "name": "trello-extras",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-17",
-  "send_metrics": false
+  "send_metrics": false,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      // Invocation logs record request details. Only keep what the server prints.
+      "invocation_logs": false
+    }
+  }
 }
