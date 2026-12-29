@@ -49,11 +49,11 @@ export function findByName<T extends Named>(
       'not_found',
       items.length === 0
         ? `${quote(said)} was not found: there are none.`
-        : `${quote(said)} matches none of: ${list(items, ({ name }) => quote(name))}.`,
+        : `${quote(said)} matches none of: ${list(items, showChoice)}.`,
     );
   }
   if (others.length > 0) {
-    const choices = list([match, ...others], (item) => `${quote(item.name)} (${item.id})`);
+    const choices = list([match, ...others], showChoice);
     throw new TrelloError(
       'invalid_input',
       `${quote(said)} matches several: ${choices}. Nothing was changed. Ask which one is meant, then use its ID.`,
@@ -127,6 +127,11 @@ function marks(name: string): { numbers: string[]; signs: string[]; pictures: st
   // A digit stays in place of each number, for the signs that depend on it.
   const rest = text.replace(NUMBER, '0');
   return { numbers, signs: rest.match(SIGN) ?? [], pictures: rest.match(PICTURE) ?? [] };
+}
+
+/** With the ID, because long names that are cut short can look the same. */
+function showChoice({ name, id }: Named): string {
+  return `${quote(name)} (${id})`;
 }
 
 function list<T>(items: readonly T[], show: (item: T) => string): string {

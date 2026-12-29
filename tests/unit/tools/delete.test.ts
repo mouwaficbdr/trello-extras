@@ -75,6 +75,17 @@ describe('delete_item', () => {
   });
 
   it.each([
+    ['checklist_item', id(810)],
+    ['attachment', id(500)],
+  ])('gives the ID of each %s when none has the name', async (kind, known) => {
+    const { text, isError } = await remove({ kind, card: 'card0001', item: 'xyz', name: 'xyz' });
+
+    expect(isError).toBe(true);
+    expect(text).toContain(`(${known})`);
+    expect(trello.writes).toEqual([]);
+  });
+
+  it.each([
     [
       { kind: 'card', item: 'https://trello.com/c/card0001/1-login', name: 'login' },
       `DELETE /cards/${id(1001)}`,

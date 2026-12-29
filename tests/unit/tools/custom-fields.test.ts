@@ -111,7 +111,7 @@ describe('set_custom_field', () => {
       'part of the name of an option',
       'priority',
       'very',
-      'matches none of: "High", "Low", "Very low"',
+      `matches none of: "High" (${HIGH.id}), "Low" (${LOW.id}), "Very low" (${VERY_LOW.id})`,
     ],
     ['a yes for a number', 'estimated hours', true, 'needs a number'],
     ['a vague date', 'signed on', 'next Friday', 'needs a date'],
@@ -119,8 +119,18 @@ describe('set_custom_field', () => {
     ['a time without an offset', 'signed on', '2027-01-15T09:00:00', 'needs a date'],
     ['a number for a date', 'signed on', 2027, 'needs a date'],
     ['a word for a box', 'billed', 'maybe', 'needs true or false'],
-    ['an unknown option', 'priority', 'urgent', 'matches none of: "High", "Low", "Very low"'],
-    ['an unknown field', 'severity', 'x', 'matches none of: "Client", "Estimated hours"'],
+    [
+      'an unknown option',
+      'priority',
+      'urgent',
+      `matches none of: "High" (${HIGH.id}), "Low" (${LOW.id}), "Very low" (${VERY_LOW.id})`,
+    ],
+    [
+      'an unknown field',
+      'severity',
+      'x',
+      `matches none of: "Client" (${TEXT.id}), "Estimated hours"`,
+    ],
   ])('refuses %s', async (_what, field, value, reason) => {
     const { text, isError } = await set(field, value);
 
@@ -146,7 +156,7 @@ describe('set_custom_field', () => {
     const { text, isError } = await set('approved', true);
 
     expect(isError).toBe(true);
-    expect(text).toContain('"approved" matches none of: "Not approved", "Client"');
+    expect(text).toContain(`"approved" matches none of: "Not approved" (${CHECKBOX.id}), "Client"`);
     expect(trello.writes).toEqual([]);
   });
 

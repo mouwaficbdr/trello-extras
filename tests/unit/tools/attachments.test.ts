@@ -287,7 +287,7 @@ describe('read_attachment', () => {
     const { text, isError } = await read('budget');
 
     expect(isError).toBe(true);
-    expect(text).toContain('"notes.txt", "plan.txt"');
+    expect(text).toMatch(/"notes\.txt" \(\w{24}\), "plan\.txt" \(\w{24}\)/);
   });
 
   it('says when the card has no attachments', async () => {

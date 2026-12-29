@@ -110,15 +110,26 @@ describe('findByName', () => {
     const whole = (said: string) => findByName(said, states, { whole: true });
 
     expect(find('done', states).name).toBe('Not done');
-    expect(() => whole('done')).toThrow('matches none of: "Not done"');
+    expect(() => whole('done')).toThrow('matches none of: "Not done" (');
     expect(whole('urgent').name).toBe('🔴 Urgent');
     expect(() => findByName('1 day', named(['< 1 day']), { whole: true })).toThrow('none of');
   });
 
   it('lists the choices when nothing matches', () => {
     expect(() => find('severity')).toThrow(
-      '"severity" matches none of: "Priority 🏔", "Estimated hours", "Real hours", "État".',
+      `"severity" matches none of: "Priority 🏔" (${PRIORITY.id}), "Estimated hours" (${ESTIMATE.id}), "Real hours" (${REAL.id}), "État" (${ETAT.id}).`,
     );
+  });
+
+  it('gives the IDs, because names that are cut short can look the same', () => {
+    const start = 'Quarterly review '.repeat(6);
+    const files = [
+      { id: 'd'.repeat(24), name: `${start}before.png` },
+      { id: 'e'.repeat(24), name: `${start}after.png` },
+    ];
+
+    expect(() => findByName('after', files, { whole: true })).toThrow(`(${'e'.repeat(24)})`);
+    expect(findByName('e'.repeat(24), files, { whole: true })).toBe(files[1]);
   });
 
   it('says when there is nothing to choose from', () => {
