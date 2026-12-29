@@ -93,6 +93,18 @@ it('restores a list', async () => {
   expect(trello.lists[1]?.closed).toBe(false);
 });
 
+it('says that a list stays hidden when its board is closed', async () => {
+  trello.boardDetails.set(BOARD, { closed: true });
+  trello.lists.push({ id: id(201), name: 'Done', idBoard: BOARD, closed: true });
+  trello.lists.push({ id: id(202), name: 'Old', idBoard: BOARD, closed: true });
+
+  const { text } = await restore('list', [id(201), id(202)]);
+
+  const hidden = `restored, but still hidden because its board Product (${BOARD}) is closed`;
+  expect(text).toBe(`- Done: ${hidden}\n- Old: ${hidden}`);
+  expect(trello.calls.filter(({ path }) => path === `/boards/${BOARD}`)).toHaveLength(1);
+});
+
 it('restores a board', async () => {
   trello.boardDetails.set(BOARD, { shortLink: 'board001', closed: true });
 
