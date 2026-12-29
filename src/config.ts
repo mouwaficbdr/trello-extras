@@ -1,12 +1,16 @@
 import type { ToolOptions } from './tools/index.js';
+import { TrelloClient } from './trello/client.js';
 
 export type Env = Record<string, string | undefined>;
 
-export function loadOptions(env: Env): ToolOptions {
+/** @throws {TrelloError} When a Trello credential is missing or malformed. */
+export function loadOptions(env: Env, limits: { maxRequests?: number } = {}): ToolOptions {
   return {
-    trello: {
-      request: () => Promise.reject(new Error('The Trello client is not available yet')),
-    },
+    trello: new TrelloClient({
+      apiKey: env.TRELLO_API_KEY,
+      token: env.TRELLO_TOKEN,
+      ...limits,
+    }),
     allowDeletes: env.ALLOW_DELETES === 'true',
   };
 }

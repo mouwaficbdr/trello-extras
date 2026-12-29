@@ -3,6 +3,9 @@ import { isAuthorized, readAccessKey } from './access.js';
 import { type Env, loadOptions } from './config.js';
 import { createServer } from './server.js';
 
+/** What Workers Free allows one invocation to send. */
+const MAX_SUBREQUESTS = 50;
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     switch (new URL(request.url).pathname) {
@@ -21,7 +24,7 @@ async function serveMcp(request: Request, env: Env): Promise<Response> {
   let options: ReturnType<typeof loadOptions>;
   try {
     accessKey = readAccessKey(env.MCP_ACCESS_KEY);
-    options = loadOptions(env);
+    options = loadOptions(env, { maxRequests: MAX_SUBREQUESTS });
   } catch (error) {
     console.error(`Refusing to serve: ${error instanceof Error ? error.message : 'unknown error'}`);
     return refuse(503, 'This server is not configured. Its logs say what is missing.');
