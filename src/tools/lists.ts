@@ -7,6 +7,7 @@ import { path } from '../trello/path.js';
 import { quote } from '../trello/text.js';
 import { answer } from './answer.js';
 import { ensureBudget } from './batch.js';
+import { copyNameInput, nameOfCopy } from './copy-name.js';
 import { toolInput } from './input.js';
 import { type List, readList, readOpenList } from './list.js';
 import { MAX_RESTORED } from './restore.js';
@@ -33,12 +34,7 @@ const archiveInput = toolInput(z.object({ list: list.describe('The list to empty
 const copyInput = toolInput(
   z.object({
     list: list.describe('The list to copy: ARI or ID.'),
-    name: z
-      .string()
-      .min(1)
-      .max(16_384)
-      .optional()
-      .describe('The name of the copy. By default, the same name.'),
+    name: copyNameInput,
   }),
 );
 
@@ -169,7 +165,7 @@ async function copy(
   input: { list: string; name?: string | undefined },
 ): Promise<CallToolResult> {
   const source = await readList(trello, parseId('list', input.list));
-  const name = input.name ?? source.name;
+  const name = nameOfCopy(input.name, source.name);
   const created = await trello.request<Pick<List, 'id'>>('POST', '/lists', {
     query: { name, idBoard: source.idBoard, idListSource: source.id },
   });

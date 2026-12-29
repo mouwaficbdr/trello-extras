@@ -16,6 +16,7 @@ import {
   settle,
   unique,
 } from './batch.js';
+import { copyNameInput, nameOfCopy } from './copy-name.js';
 import { toolInput } from './input.js';
 
 const board = z.string().min(1).max(500).describe('The board: ARI, URL, short link or ID.');
@@ -23,12 +24,7 @@ const board = z.string().min(1).max(500).describe('The board: ARI, URL, short li
 const copyInput = toolInput(
   z.object({
     board,
-    name: z
-      .string()
-      .min(1)
-      .max(16_384)
-      .optional()
-      .describe('The name of the copy. By default, the same name.'),
+    name: copyNameInput,
     workspace: z
       .string()
       .min(1)
@@ -123,7 +119,7 @@ async function copy(
     path`/boards/${parseId('board', input.board)}`,
     { query: { fields: 'name,idOrganization' } },
   );
-  const name = input.name ?? source.name;
+  const name = nameOfCopy(input.name, source.name);
   const request = trello.request<{ shortUrl: string; prefs?: { permissionLevel?: string } }>(
     'POST',
     '/boards',
