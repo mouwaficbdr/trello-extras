@@ -5,7 +5,7 @@ import { createTestHarness } from 'wrangler';
 
 const harness = createTestHarness({
   root: fileURLToPath(new URL('../..', import.meta.url)),
-  workers: [{ configPath: './wrangler.jsonc', prebuiltWorkerDir: './dist/worker' }],
+  workers: [{ configPath: './wrangler.jsonc', prebuiltWorkerDir: './build/worker' }],
 });
 let url: URL;
 
