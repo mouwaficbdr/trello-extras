@@ -44,6 +44,21 @@ export async function readOpenBoard(trello: TrelloClient, list: List): Promise<{
 function hidden(reason: string): TrelloError {
   return new TrelloError(
     'invalid_input',
-    `Nothing was changed: ${reason}, so cards do not show there. Restore it first, or use another list.`,
+    `Nothing was changed: ${reason}, so cards do not show there. Restore it first.`,
   );
+}
+
+/**
+ * What to add about a copy that may be archived, as its original is.
+ *
+ * @param copy What Trello answered, which may leave this out.
+ */
+export function describeArchivedCopy(
+  original: { closed: boolean },
+  copy: { closed?: boolean },
+): string {
+  if (copy.closed) return ' The copy is archived: use restore to show it.';
+  return original.closed && copy.closed === undefined
+    ? ' The original is archived, and Trello did not say whether the copy is too.'
+    : '';
 }

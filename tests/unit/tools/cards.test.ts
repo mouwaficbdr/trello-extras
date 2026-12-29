@@ -344,6 +344,23 @@ describe('copy_card', () => {
     expect(trello.writes).toEqual([]);
   });
 
+  it('does not say that the copy is in the list when Trello puts it elsewhere', async () => {
+    addCard(1, 'Login');
+    trello.ignored.add('idList');
+
+    const { text } = await call('copy_card', { card: 'card0001', list: OTHER_LIST });
+
+    expect(text).toContain('did not confirm that it is in the list "Offers"');
+  });
+
+  it('says when the copy is archived', async () => {
+    Object.assign(addCard(1, 'Login'), { closed: true });
+
+    const { text } = await call('copy_card', { card: 'card0001' });
+
+    expect(text).toContain('The copy is archived: use restore to show it.');
+  });
+
   it('refuses before any request when too few are left', async () => {
     addCard(1, 'Login');
 
