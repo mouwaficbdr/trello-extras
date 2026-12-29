@@ -202,6 +202,55 @@ describe('copy_list', () => {
 
     expect(text).toContain(`to the new list "Next week" (${id(9001)})`);
   });
+
+  it.each([
+    [
+      'is closed',
+      () => trello.boardDetails.set(BOARD, { closed: true }),
+      'the board "Product" of the list "Doing" is closed',
+    ],
+    [
+      'cannot be read',
+      () => trello.fail(`GET /boards/${BOARD}`, 500),
+      'Trello did not complete the request',
+    ],
+  ])('copies nothing when the board %s', async (_what, prepare, reason) => {
+    prepare();
+
+    const { text, isError } = await call('copy_list', { list: DOING });
+
+    expect(isError).toBe(true);
+    expect(text).toContain(reason);
+    expect(trello.writes).toEqual([]);
+  });
+
+  it.each([
+    [true, true],
+    [false, false],
+    [undefined, false],
+  ])(
+    'copies an archived list, and when Trello answers closed: %s, says archived: %s',
+    async (closed, said) => {
+      archive(DOING);
+      trello.newListClosed = closed;
+
+      const { text, isError } = await call('copy_list', { list: DOING });
+
+      expect(isError).toBe(false);
+      expect(trello.writes).toHaveLength(1);
+      expect(text.includes('The copy is archived too')).toBe(said);
+    },
+  );
+
+  it('refuses before any request when too few are left', async () => {
+    const { text, isError } = await callTool(trello.client({ maxRequests: 2 }), 'copy_list', {
+      list: DOING,
+    });
+
+    expect(isError).toBe(true);
+    expect(text).toContain('Nothing was changed');
+    expect(trello.calls).toEqual([]);
+  });
 });
 
 it('shows a list name on one line', async () => {

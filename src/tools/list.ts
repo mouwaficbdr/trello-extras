@@ -25,15 +25,20 @@ export function readList(trello: TrelloClient, id: string): Promise<List> {
  */
 export async function readOpenList(trello: TrelloClient, id: string): Promise<OpenList> {
   const list = await readList(trello, id);
-  const name = `the list ${quote(list.name)}`;
-  if (list.closed) throw hidden(`${name} is archived`);
+  if (list.closed) throw hidden(`the list ${quote(list.name)} is archived`);
+  return { ...list, board: await readOpenBoard(trello, list) };
+}
+
+/** @throws {TrelloError} When the board of the list is closed, which hides all its lists. */
+export async function readOpenBoard(trello: TrelloClient, list: List): Promise<{ name: string }> {
   const board = await trello.request<{ name: string; closed: boolean }>(
     'GET',
     path`/boards/${list.idBoard}`,
     { query: { fields: 'name,closed' } },
   );
-  if (board.closed) throw hidden(`the board ${quote(board.name)} of ${name} is closed`);
-  return { ...list, board };
+  if (board.closed)
+    throw hidden(`the board ${quote(board.name)} of the list ${quote(list.name)} is closed`);
+  return board;
 }
 
 function hidden(reason: string): TrelloError {
