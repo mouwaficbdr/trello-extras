@@ -242,7 +242,8 @@ export class FakeTrello {
     const list = this.lists.find((known) => known.id === reference);
     if (list === undefined) return notFound();
     const cards = this.cards.filter(({ idList, closed }) => idList === list.id && !closed);
-    if (path.endsWith('/cards')) return Response.json(cards.map(({ id }) => ({ id })));
+    if (path.endsWith('/cards'))
+      return Response.json(cards.map((card) => pick(query.fields, card)));
     if (path.endsWith('/archiveAllCards')) for (const card of cards) card.closed = true;
     else if (path.endsWith('/moveAllCards')) {
       for (const card of cards) {

@@ -102,10 +102,42 @@ describe('move_all_cards', () => {
 });
 
 describe('archive_all_cards', () => {
+  it('gives what restore needs to undo it', async () => {
+    const { text } = await call('archive_all_cards', { list: DOING });
+    const [, cards = ''] = /at most 25 per call: (.+)$/.exec(text) ?? [];
+
+    const undone = await call('restore', { kind: 'card', items: cards.split(', ') });
+
+    expect(undone.isError).toBe(false);
+    expect(trello.cards.some(({ closed }) => closed)).toBe(false);
+  });
+
+  it('says how many cards it leaves out of a long answer', async () => {
+    for (let n = 10; n < 210; n++) {
+      const shortLink = `long${String(n).padStart(4, '0')}`;
+      trello.cards.push({
+        id: id(2000 + n),
+        shortLink,
+        name: `Card ${n}`,
+        idBoard: BOARD,
+        idList: DOING,
+        idMembers: [],
+      });
+    }
+
+    const { text } = await call('archive_all_cards', { list: DOING });
+
+    expect(text).toContain('Archived 202 cards');
+    expect(text.match(/\b(?:card|long)\d{4}\b/g)).toHaveLength(200);
+    expect(text).toMatch(/ and 2 more, not listed here$/);
+  });
+
   it('archives the cards and not the list', async () => {
     const { text } = await call('archive_all_cards', { list: DOING });
 
-    expect(text).toBe('Archived 2 cards of the list Doing. The list itself is still there.');
+    expect(text).toBe(
+      'Archived 2 cards of the list Doing. The list itself is still there. To undo this, use restore with these cards, at most 25 per call: card0001, card0002',
+    );
     expect(trello.cards.every(({ closed }) => closed)).toBe(true);
     expect(trello.lists[0]?.closed).toBe(false);
   });

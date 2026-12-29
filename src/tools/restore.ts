@@ -7,13 +7,16 @@ import { inline } from '../trello/text.js';
 import { Batch, ensureBudget, type Failure, mapConcurrently, report, unique } from './batch.js';
 import { toolInput } from './input.js';
 
+/** Each item takes two requests, and Workers Free allows 50 in one call. */
+export const MAX_RESTORED = 25;
+
 const restoreInput = toolInput(
   z.object({
     kind: z.enum(['card', 'list', 'board']).describe('What the items are.'),
     items: z
       .array(z.string().min(1).max(500))
       .min(1)
-      .max(50)
+      .max(MAX_RESTORED)
       .describe(
         'The archived items, all of that kind: ARI or ID of each. Cards and boards also accept a URL or a short link.',
       ),

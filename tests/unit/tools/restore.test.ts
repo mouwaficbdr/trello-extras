@@ -115,6 +115,20 @@ it('reports what fails without stopping the rest', async () => {
   expect(text).toContain('- card "missing1": Trello did not find this item.');
 });
 
+it('restores 25 cards within the 50 requests of a Worker, and refuses more', async () => {
+  const items = Array.from({ length: 26 }, (_, n) => {
+    const shortLink = `many${String(n).padStart(4, '0')}`;
+    trello.cards.push({ ...addCard(1, 'Login', true), id: id(3000 + n), shortLink });
+    return shortLink;
+  });
+
+  expect((await restore('card', items)).isError).toBe(true);
+  expect(trello.calls).toEqual([]);
+
+  const { text } = await restore('card', items.slice(0, 25));
+  expect(text.match(/: restored/g)).toHaveLength(25);
+});
+
 it('refuses, before any change, more items than one call can restore', async () => {
   addCard(1, 'Login', true);
   addCard(2, 'Search', true);
