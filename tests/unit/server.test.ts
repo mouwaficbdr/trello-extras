@@ -41,6 +41,10 @@ test('describes every tool to the client', async () => {
     'list_notifications',
     'mark_notifications_read',
     'set_custom_field',
+    'set_card_dates',
+    'set_card_cover',
+    'copy_card',
+    'copy_checklist',
     'add_attachment',
     'read_attachment',
   ]);
