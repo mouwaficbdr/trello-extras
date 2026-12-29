@@ -37,6 +37,7 @@ test('describes every tool to the client', async () => {
     'copy_list',
     'copy_board',
     'add_board_member',
+    'restore',
   ]);
   for (const { title, description, annotations } of tools) {
     expect(title).toBeTruthy();
