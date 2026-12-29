@@ -14,7 +14,7 @@ it('removes characters that only a program can read', () => {
     String.fromCodePoint(0xe0000 + (letter.codePointAt(0) ?? 0)),
   );
 
-  expect(inline(`Log${hidden.join('')}in\u{e0000}\u{e007f}`)).toBe('Login');
+  expect(inline(`Log${hidden.join('')}in\u{e0000}\u{e007f}\u{e0100}\u{e01ef}`)).toBe('Login');
 });
 
 it('keeps joined emoji and accents', () => {
