@@ -6,7 +6,9 @@ import { parseId } from '../trello/ids.js';
 import { path } from '../trello/path.js';
 import { quote } from '../trello/text.js';
 import { answer } from './answer.js';
+import { ensureBudget } from './batch.js';
 import { toolInput } from './input.js';
+import { type List, readList, readOpenList } from './list.js';
 import { MAX_RESTORED } from './restore.js';
 
 const MAX_LISTED = 200;
@@ -110,13 +112,6 @@ export function registerListTools(server: McpServer, trello: TrelloClient): void
   );
 }
 
-interface List {
-  id: string;
-  name: string;
-  closed: boolean;
-  idBoard: string;
-}
-
 async function listArchived(
   trello: TrelloClient,
   input: { board: string },
@@ -140,17 +135,13 @@ async function moveAll(
   if (fromId === toId) {
     throw new TrelloError('invalid_input', 'Nothing was moved: these are the same list.');
   }
+  // Both lists, the cards, the board that receives them, and the move.
+  ensureBudget(trello, 5);
   const [from, to, moved] = await Promise.all([
     readList(trello, fromId),
-    readList(trello, toId),
+    readOpenList(trello, toId),
     readCards(trello, fromId),
   ]);
-  if (to.closed) {
-    throw new TrelloError(
-      'invalid_input',
-      `Nothing was moved: the list ${quote(to.name)} is archived, so the cards would no longer show. Restore it first.`,
-    );
-  }
   if (moved.length === 0) return nothingToDo(from);
   await trello.request('POST', path`/lists/${from.id}/moveAllCards`, {
     query: { idBoard: to.idBoard, idList: to.id },
@@ -198,8 +189,4 @@ function count({ length }: readonly unknown[]): string {
 
 function nothingToDo({ name }: List): CallToolResult {
   return answer(`Nothing to do: the list ${quote(name)} has no cards.`);
-}
-
-function readList(trello: TrelloClient, id: string): Promise<List> {
-  return trello.request('GET', path`/lists/${id}`, { query: { fields: 'name,closed,idBoard' } });
 }

@@ -4,11 +4,19 @@ import { FakeTrello, id } from '../support/fake-trello.js';
 
 const LIST = id(700);
 const OTHER_LIST = id(701);
+const BOARD = id(100);
+const OTHER_BOARD = id(101);
 
 let trello: FakeTrello;
 
 beforeEach(() => {
   trello = new FakeTrello();
+  trello.boardNames.set(BOARD, 'Product');
+  trello.boardNames.set(OTHER_BOARD, 'Sales');
+  trello.lists.push(
+    { id: LIST, name: 'Doing', idBoard: BOARD, closed: false },
+    { id: OTHER_LIST, name: 'Offers', idBoard: OTHER_BOARD, closed: false },
+  );
 });
 
 afterEach(() => {
@@ -20,7 +28,7 @@ function addCard(n: number, name: string) {
     id: id(1000 + n),
     shortLink: `card000${n}`,
     name,
-    idBoard: id(100),
+    idBoard: BOARD,
     idMembers: [],
     idList: LIST,
     start: '2027-01-01T12:00:00.000Z',
@@ -275,14 +283,14 @@ describe('copy_card', () => {
       body: { idCardSource: id(1001), idList: LIST, name: 'Login', keepFromSource: 'all' },
     });
     expect(text).toBe(
-      'Copied "Login" (https://trello.com/c/card0001) to "Login" (https://trello.com/c/copy0001).',
+      'Copied "Login" (https://trello.com/c/card0001) to "Login" (https://trello.com/c/copy0001), in the list "Doing" of the board "Product".',
     );
   });
 
   it('copies chosen parts to another list under another name', async () => {
     addCard(1, 'Login');
 
-    await call('copy_card', {
+    const { text } = await call('copy_card', {
       card: 'card0001',
       list: `ari:cloud:trello::list/workspace/${id(9)}/${OTHER_LIST}`,
       name: 'Login, take two',
@@ -297,6 +305,53 @@ describe('copy_card', () => {
       keepFromSource: 'checklists,labels',
       pos: 'top',
     });
+    expect(text).toContain('in the list "Offers" of the board "Sales".');
+  });
+
+  it.each([
+    [
+      'the list asked for is archived',
+      { list: OTHER_LIST },
+      () => Object.assign(trello.lists[1] ?? {}, { closed: true }),
+      'the list "Offers" is archived',
+    ],
+    [
+      'the board of the list asked for is closed',
+      { list: OTHER_LIST },
+      () => trello.boardDetails.set(OTHER_BOARD, { closed: true }),
+      'the board "Sales" of the list "Offers" is closed',
+    ],
+    [
+      'the list of the original is archived',
+      {},
+      () => Object.assign(trello.lists[0] ?? {}, { closed: true }),
+      'the list "Doing" is archived',
+    ],
+    [
+      'the board of the list cannot be read',
+      { list: OTHER_LIST },
+      () => trello.fail(`GET /boards/${OTHER_BOARD}`, 500),
+      'Trello did not complete the request',
+    ],
+  ])('copies nothing when %s', async (_what, args, prepare, reason) => {
+    addCard(1, 'Login');
+    prepare();
+
+    const { text, isError } = await call('copy_card', { card: 'card0001', ...args });
+
+    expect(isError).toBe(true);
+    expect(text).toContain(reason);
+    expect(trello.writes).toEqual([]);
+  });
+
+  it('refuses before any request when too few are left', async () => {
+    addCard(1, 'Login');
+
+    const { text, isError } = await call('copy_card', { card: 'card0001' }, 3);
+
+    expect(isError).toBe(true);
+    expect(text).toContain('Nothing was changed');
+    expect(trello.calls).toEqual([]);
   });
 
   it('copies a card with a very long name', async () => {

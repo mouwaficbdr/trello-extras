@@ -91,7 +91,19 @@ describe('move_all_cards', () => {
 
   it.each([
     ['the same list', DOING, () => {}, 'the same list'],
-    ['an archived list', DONE, () => archive(DONE), '"Done" is archived'],
+    ['an archived list', DONE, () => archive(DONE), 'the list "Done" is archived'],
+    [
+      'a list of a closed board',
+      ELSEWHERE,
+      () => trello.boardDetails.set(OTHER_BOARD, { closed: true }),
+      'the board "Sales" of the list "Offers" is closed',
+    ],
+    [
+      'a list whose board cannot be read',
+      ELSEWHERE,
+      () => trello.fail(`GET /boards/${OTHER_BOARD}`, 500),
+      'Trello did not complete the request',
+    ],
   ])('refuses to move the cards to %s', async (_name, to, prepare, reason) => {
     prepare();
 
@@ -100,6 +112,17 @@ describe('move_all_cards', () => {
     expect(isError).toBe(true);
     expect(text).toContain(reason);
     expect(trello.writes).toEqual([]);
+  });
+
+  it('refuses before any request when too few are left', async () => {
+    const { text, isError } = await callTool(trello.client({ maxRequests: 4 }), 'move_all_cards', {
+      from: DOING,
+      to: DONE,
+    });
+
+    expect(isError).toBe(true);
+    expect(text).toContain('Nothing was changed');
+    expect(trello.calls).toEqual([]);
   });
 });
 
