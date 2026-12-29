@@ -272,6 +272,8 @@ export class FakeTrello {
   readonly files = new Map<string, () => Response>();
   /** Turns off some effects of a write that Trello accepts. */
   readonly ignored = new Set<'cover' | 'start' | 'due' | 'dueComplete' | 'idList'>();
+  /** Fields that Trello leaves out of its answer about a new card. */
+  readonly unsaid = new Set<'closed'>();
   readonly violations: string[] = [];
   readonly calls: Call[] = [];
   me: FakeMember = { id: id(1), fullName: 'Me Myself', username: 'me_myself' };
@@ -566,7 +568,10 @@ export class FakeTrello {
       ...(!this.ignored.has('idList') && { idList: body.idList }),
     };
     this.cards.push(copy);
-    return Response.json(this.#show(copy, {}));
+    const said = Object.entries(this.#show(copy, {})).filter(
+      ([field]) => !this.unsaid.has(field as 'closed'),
+    );
+    return Response.json(Object.fromEntries(said));
   }
 
   #checklist(method: string, idChecklist: string, body: Record<string, unknown>): Response {

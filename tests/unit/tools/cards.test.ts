@@ -361,6 +361,21 @@ describe('copy_card', () => {
     expect(text).toContain('The copy is archived: use restore to show it.');
   });
 
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    'when Trello does not say if the copy is archived, original archived: %s, warns: %s',
+    async (closed, warns) => {
+      Object.assign(addCard(1, 'Login'), { closed });
+      trello.unsaid.add('closed');
+
+      const { text } = await call('copy_card', { card: 'card0001' });
+
+      expect(text.includes('Trello did not say whether the copy is too')).toBe(warns);
+    },
+  );
+
   it('refuses before any request when too few are left', async () => {
     addCard(1, 'Login');
 
