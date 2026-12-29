@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import worker from '../../src/worker.js';
 
 const KEY = 'k'.repeat(32);
-const env = { MCP_ACCESS_KEY: KEY };
+const env = { MCP_ACCESS_KEY: KEY, TRELLO_API_KEY: 'key', TRELLO_TOKEN: 'token' };
 
 let logged: ReturnType<typeof vi.spyOn>;
 
@@ -69,15 +69,33 @@ describe('configuration', () => {
   ])('refuses to serve when MCP_ACCESS_KEY %s', async (_name, key) => {
     const headers = { 'x-api-key': key?.trim() ?? '' };
 
-    const response = await worker.fetch(listTools(headers), { MCP_ACCESS_KEY: key });
+    const response = await worker.fetch(listTools(headers), {
+      ...env,
+      MCP_ACCESS_KEY: key,
+    });
 
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain('MCP_ACCESS_KEY');
     expect(logged).toHaveBeenCalledWith(expect.stringContaining('MCP_ACCESS_KEY'));
   });
 
+  test.each(['TRELLO_API_KEY', 'TRELLO_TOKEN'])(
+    'refuses to serve without %s, and names it only in the logs',
+    async (name) => {
+      const response = await worker.fetch(listTools({ 'x-api-key': KEY }), {
+        ...env,
+        [name]: undefined,
+      });
+
+      expect(response.status).toBe(503);
+      expect(await response.text()).not.toContain('TRELLO');
+      expect(logged).toHaveBeenCalledWith(expect.stringContaining(name));
+    },
+  );
+
   test('ignores the line break that shells leave around a secret', async () => {
     const response = await worker.fetch(listTools({ 'x-api-key': KEY }), {
+      ...env,
       MCP_ACCESS_KEY: `${KEY}\n`,
     });
 
@@ -85,7 +103,7 @@ describe('configuration', () => {
   });
 
   test('never logs the rejected key', async () => {
-    await worker.fetch(listTools({}), { MCP_ACCESS_KEY: 'too-short-secret' });
+    await worker.fetch(listTools({}), { ...env, MCP_ACCESS_KEY: 'too-short-secret' });
 
     expect(JSON.stringify(logged.mock.calls)).not.toContain('too-short-secret');
   });

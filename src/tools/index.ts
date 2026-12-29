@@ -1,17 +1,9 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-
-export interface TrelloRequestOptions {
-  query?: Record<string, string | number | boolean | undefined>;
-  body?: unknown;
-}
-
-export interface TrelloApi {
-  request<T>(method: string, path: string, options?: TrelloRequestOptions): Promise<T>;
-}
+import type { TrelloClient } from '../trello/client.js';
 
 export interface ToolOptions {
-  trello: TrelloApi;
+  trello: TrelloClient;
   allowDeletes: boolean;
 }
 

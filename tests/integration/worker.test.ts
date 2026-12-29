@@ -15,7 +15,7 @@ function withKey(key: string) {
       {
         configPath: './wrangler.jsonc',
         prebuiltWorkerDir: './build/worker',
-        secrets: { MCP_ACCESS_KEY: key },
+        secrets: { MCP_ACCESS_KEY: key, TRELLO_API_KEY: 'key', TRELLO_TOKEN: 'token' },
       },
     ],
   };

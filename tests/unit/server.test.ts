@@ -7,7 +7,9 @@ import { createServer } from '../../src/server.js';
 async function connect(): Promise<Client> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'test', version: '0.0.0' });
-  await createServer(loadOptions({})).connect(serverSide);
+  await createServer(loadOptions({ TRELLO_API_KEY: 'key', TRELLO_TOKEN: 'token' })).connect(
+    serverSide,
+  );
   await client.connect(clientSide);
   return client;
 }
