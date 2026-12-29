@@ -38,6 +38,8 @@ test('describes every tool to the client', async () => {
     'copy_board',
     'add_board_member',
     'restore',
+    'list_notifications',
+    'mark_notifications_read',
   ]);
   for (const { title, description, annotations } of tools) {
     expect(title).toBeTruthy();
