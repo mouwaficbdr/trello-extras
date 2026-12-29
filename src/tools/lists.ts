@@ -7,6 +7,7 @@ import { path } from '../trello/path.js';
 import { inline } from '../trello/text.js';
 import { answer } from './answer.js';
 import { toolInput } from './input.js';
+import { MAX_RESTORED } from './restore.js';
 
 const MAX_LISTED = 200;
 
@@ -79,7 +80,7 @@ export function registerListTools(server: McpServer, trello: TrelloClient): void
     {
       title: 'Archive all the cards of a list',
       description:
-        'Archive every card of a Trello list, in one step, and keep the list. Use this instead of archiving the cards one by one with the official Trello connector. Cards can only be brought back with restore, which needs to know each of them.',
+        'Archive every card of a Trello list, in one step, and keep the list. Use this instead of archiving the cards one by one with the official Trello connector. The result gives the cards that restore needs to undo this.',
       inputSchema: archiveInput,
       annotations: {
         readOnlyHint: false,
@@ -139,10 +140,10 @@ async function moveAll(
   if (fromId === toId) {
     throw new TrelloError('invalid_input', 'Nothing was moved: these are the same list.');
   }
-  const [from, to, count] = await Promise.all([
+  const [from, to, moved] = await Promise.all([
     readList(trello, fromId),
     readList(trello, toId),
-    countCards(trello, fromId),
+    readCards(trello, fromId),
   ]);
   if (to.closed) {
     throw new TrelloError(
@@ -150,23 +151,25 @@ async function moveAll(
       `Nothing was moved: the list ${inline(to.name)} is archived, so the cards would no longer show. Restore it first.`,
     );
   }
-  if (count === 0) return nothingToDo(from);
+  if (moved.length === 0) return nothingToDo(from);
   await trello.request('POST', path`/lists/${from.id}/moveAllCards`, {
     query: { idBoard: to.idBoard, idList: to.id },
   });
   const elsewhere = from.idBoard === to.idBoard ? '' : ', on another board';
   return answer(
-    `Moved ${cards(count)} from the list ${inline(from.name)} to the list ${inline(to.name)}${elsewhere}.`,
+    `Moved ${count(moved)} from the list ${inline(from.name)} to the list ${inline(to.name)}${elsewhere}.`,
   );
 }
 
 async function archiveAll(trello: TrelloClient, input: { list: string }): Promise<CallToolResult> {
   const id = parseId('list', input.list);
-  const [source, count] = await Promise.all([readList(trello, id), countCards(trello, id)]);
-  if (count === 0) return nothingToDo(source);
+  const [source, cards] = await Promise.all([readList(trello, id), readCards(trello, id)]);
+  if (cards.length === 0) return nothingToDo(source);
   await trello.request('POST', path`/lists/${id}/archiveAllCards`);
+  const links = cards.slice(0, MAX_LISTED).map(({ shortLink }) => shortLink);
+  const hidden = cards.length - links.length;
   return answer(
-    `Archived ${cards(count)} of the list ${inline(source.name)}. The list itself is still there.`,
+    `Archived ${count(cards)} of the list ${inline(source.name)}. The list itself is still there. To undo this, use restore with these cards, at most ${MAX_RESTORED} per call: ${links.join(', ')}${hidden > 0 ? ` and ${hidden} more, not listed here` : ''}`,
   );
 }
 
@@ -184,16 +187,13 @@ async function copy(
   );
 }
 
-/** Trello does not say how many cards it moves or archives, so they are counted just before. */
-async function countCards(trello: TrelloClient, id: string): Promise<number> {
-  const open = await trello.request<unknown[]>('GET', path`/lists/${id}/cards`, {
-    query: { fields: 'id' },
-  });
-  return open.length;
+/** Trello does not say which cards it moves or archives, so they are read just before. */
+function readCards(trello: TrelloClient, id: string): Promise<{ shortLink: string }[]> {
+  return trello.request('GET', path`/lists/${id}/cards`, { query: { fields: 'shortLink' } });
 }
 
-function cards(count: number): string {
-  return `${count} ${count === 1 ? 'card' : 'cards'}`;
+function count({ length }: readonly unknown[]): string {
+  return `${length} ${length === 1 ? 'card' : 'cards'}`;
 }
 
 function nothingToDo({ name }: List): CallToolResult {
