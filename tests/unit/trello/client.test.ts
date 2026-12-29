@@ -99,6 +99,19 @@ describe('sending a request', () => {
     expect(await sent[0]?.json()).toEqual({ due: null });
   });
 
+  it('uses the global fetch by default', async () => {
+    const globalFetch = vi.fn(async () => json({ id: 'abc' }));
+    vi.stubGlobal('fetch', globalFetch);
+    try {
+      const client = new TrelloClient({ apiKey: API_KEY, token: TOKEN });
+
+      expect(await client.request('GET', '/members/me')).toEqual({ id: 'abc' });
+      expect(globalFetch).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('calls fetch without a receiver, as Workers require', async () => {
     let receiver: unknown = 'not called';
     const client = new TrelloClient({
@@ -368,7 +381,7 @@ describe('rate limits', () => {
     expect(sent).toHaveLength(3);
   });
 
-  it.each(['/members/me', '/search', '/membersSearch'])(
+  it.each(['/members/me', '/search', '/search/members'])(
     'does not retry %s, whose own limit lasts 15 minutes and has no header',
     async (path) => {
       const { client, sent } = setup([
@@ -398,6 +411,15 @@ describe('rate limits', () => {
     const { value } = await run(client.request('GET', '/members/me'));
 
     expect(value).toEqual({ id: 'abc' });
+  });
+
+  it('trusts an explicit delay over the assumed 15 minutes', async () => {
+    const { client } = setup([tooMany({ 'retry-after': '5' }), json({ id: 'abc' })]);
+
+    const { value, waited } = await run(client.request('GET', '/members/me'));
+
+    expect(value).toEqual({ id: 'abc' });
+    expect(waited).toBe(5000);
   });
 
   it('never waits longer than its bound in total', async () => {
