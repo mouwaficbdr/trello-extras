@@ -1,5 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/server';
-import { z } from 'zod';
+import * as z from 'zod'; // `{ z }` would add every zod locale to the Worker bundle
 import type { TrelloClient } from '../trello/client.js';
 
 export interface ToolOptions {
