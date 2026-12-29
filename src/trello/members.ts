@@ -1,4 +1,5 @@
 import { parseId } from './ids.js';
+import { isSaidIn, words } from './names.js';
 import { inline } from './text.js';
 
 export interface Member {
@@ -8,17 +9,6 @@ export interface Member {
 }
 
 const MAX_LISTED = 20;
-
-/** Letters that Unicode does not decompose into a base letter and an accent. */
-const SPELLED_OUT: Record<string, string> = {
-  æ: 'ae',
-  œ: 'oe',
-  ø: 'o',
-  ß: 'ss',
-  ł: 'l',
-  đ: 'd',
-  ı: 'i',
-};
 
 /** Whether the reference is the account itself. */
 export function isMe(reference: string): boolean {
@@ -50,7 +40,7 @@ export function matchMembers(reference: string, candidates: readonly Member[]): 
 
   const spoken = words(reference);
   if (spoken.length === 0) return [];
-  const named = candidates.filter(({ fullName }) => isSaidIn(spoken, words(fullName)));
+  const named = candidates.filter((member) => isSaidIn(spoken, words(member.fullName)));
   const owner = candidates.find((member) => member.username.toLowerCase() === username);
   if (owner === undefined) return named;
 
@@ -69,41 +59,4 @@ export function describeMembers(
   });
   const hidden = members.length - MAX_LISTED;
   return hidden > 0 ? `${listed.join(', ')} and ${hidden} more` : listed.join(', ');
-}
-
-interface Word {
-  joined: string;
-  parts: string[];
-}
-
-/** Whether every spoken word is in the name. Each word of the name counts once. */
-function isSaidIn(spoken: readonly Word[], name: readonly Word[]): boolean {
-  const left = name.map(({ parts }) => [...parts]);
-  return spoken.every(({ joined, parts }) => {
-    const whole = name.findIndex(
-      (word, index) => word.joined === joined && left[index]?.length === word.parts.length,
-    );
-    if (whole !== -1) {
-      left[whole] = [];
-      return true;
-    }
-    return parts.every((part) => {
-      const rest = left.find((unused) => unused.includes(part));
-      rest?.splice(rest.indexOf(part), 1);
-      return rest !== undefined;
-    });
-  });
-}
-
-/** Splits a name into words. "Jean-Luc" can be said as "jean luc" or "jeanluc". */
-function words(text: string): Word[] {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[æœøßłđı]/g, (letter) => SPELLED_OUT[letter] ?? letter)
-    .split(/\s+/)
-    .map((word) => word.split(/[^\p{L}\p{M}\p{N}]+/u).filter((part) => part !== ''))
-    .filter((parts) => parts.length > 0)
-    .map((parts) => ({ joined: parts.join(''), parts }));
 }
