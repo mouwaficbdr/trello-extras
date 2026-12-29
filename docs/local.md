@@ -78,6 +78,6 @@ Let your client ask you before each call of `delete_item`, and read the name in 
 
 ## Maintain it
 
-**Update.** In the `trello-extras` folder, run `git pull`, `npm ci` and `npm run build:stdio`, then restart your client.
+**Update.** In the `trello-extras` folder, run `git pull`, `npm ci` and `npm run build:stdio`, then restart your client and start a new conversation or session.
 
 **Remove it.** Run `claude mcp remove trello-extras`, or take it out of the configuration file. Then [revoke the token](trello-access.md#revoke-access).
