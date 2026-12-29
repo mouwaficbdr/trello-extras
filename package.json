@@ -1,0 +1,45 @@
+{
+  "name": "trello-extras",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server that adds what the official Trello connector cannot do yet",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mouwaficbdr/trello-extras.git"
+  },
+  "type": "module",
+  "bin": {
+    "trello-extras": "dist/stdio.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "lint": "biome ci .",
+    "format": "biome check --write .",
+    "typecheck": "tsc",
+    "test": "vitest run --project unit",
+    "test:watch": "vitest --project unit",
+    "test:integration": "vitest run --project integration",
+    "build": "npm run build:stdio && npm run build:worker",
+    "build:stdio": "tsc -p tsconfig.build.json",
+    "build:worker": "wrangler deploy --dry-run --outdir dist/worker",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run test:integration"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  }
+}
