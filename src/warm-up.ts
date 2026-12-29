@@ -1,5 +1,20 @@
-import type { JSONRPCMessage, McpServer, Transport } from '@modelcontextprotocol/server';
+import {
+  createMcpHandler,
+  isInitializeRequest,
+  type JSONRPCMessage,
+  type McpServer,
+  type Transport,
+} from '@modelcontextprotocol/server';
 import * as z from 'zod';
+
+const INITIALIZE = {
+  method: 'initialize',
+  params: {
+    protocolVersion: '2025-11-25',
+    capabilities: {},
+    clientInfo: { name: 'warm-up', version: '1' },
+  },
+};
 
 /**
  * Makes a server answer its first messages in memory.
@@ -33,11 +48,30 @@ export async function warmUp(server: McpServer): Promise<void> {
     if ('error' in answer) throw new Error(`${method}: ${answer.error.message}`);
   };
 
-  await ask('initialize', {
-    protocolVersion: '2025-11-25',
-    capabilities: {},
-    clientInfo: { name: 'warm-up', version: '1' },
-  });
+  await ask(INITIALIZE.method, INITIALIZE.params);
   await ask('tools/list', {});
   await ask('tools/call', { name: 'warm-up', arguments: { items: ['item'] } });
+}
+
+/**
+ * Does the same for the HTTP side, which the messages above do not go through.
+ *
+ * Workers refuse a request or a response with a body while they start. So this
+ * sends a notification, whose answer is empty, and hands over its body parsed.
+ */
+export async function warmUpHttp(newServer: () => McpServer): Promise<void> {
+  const request = new Request('https://warm-up.invalid/mcp', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+    },
+  });
+  const { status } = await createMcpHandler(newServer).fetch(request, {
+    parsedBody: { jsonrpc: '2.0', method: 'notifications/initialized' },
+  });
+  if (status !== 202) throw new Error(`notifications/initialized: HTTP ${status}`);
+
+  // The handler checks every message with this, and only a full one reaches all of its schema.
+  isInitializeRequest({ jsonrpc: '2.0', id: 1, ...INITIALIZE });
 }

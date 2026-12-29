@@ -1,9 +1,9 @@
 import { McpServer } from '@modelcontextprotocol/server';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import * as z from 'zod';
 import { loadOptions } from '../../src/config.js';
 import { createServer } from '../../src/server.js';
-import { warmUp } from '../../src/warm-up.js';
+import { warmUp, warmUpHttp } from '../../src/warm-up.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -56,4 +56,52 @@ test('fails when the tools cannot be listed', async () => {
   }));
 
   await expect(warmUp(server)).rejects.toThrow('tools/list');
+});
+
+describe('over HTTP', () => {
+  const newServer = () => new McpServer({ name: 'test', version: '0.0.0' });
+
+  test('makes a server receive a message', async () => {
+    const factory = vi.fn(newServer);
+
+    await warmUpHttp(factory);
+
+    expect(factory).toHaveBeenCalledOnce();
+    expect(factory.mock.results[0]?.value.isConnected()).toBe(false);
+  });
+
+  test('uses nothing that Workers refuse at startup', async () => {
+    const refused = vi.fn(() => {
+      throw new Error('refused at startup');
+    });
+    // Workers only refuse the requests and responses that have a body.
+    class EmptyResponse extends Response {
+      constructor(body: ConstructorParameters<typeof Response>[0], init?: ResponseInit) {
+        if (body != null) refused();
+        super(body, init);
+      }
+    }
+    class EmptyRequest extends Request {
+      constructor(input: string, init?: RequestInit) {
+        if (init?.body != null) refused();
+        super(input, init);
+      }
+    }
+    for (const name of ['fetch', 'setTimeout', 'setInterval']) vi.stubGlobal(name, refused);
+    vi.stubGlobal('Response', EmptyResponse);
+    vi.stubGlobal('Request', EmptyRequest);
+    vi.stubGlobal('crypto', { randomUUID: refused, getRandomValues: refused });
+
+    await warmUpHttp(newServer);
+
+    expect(refused).not.toHaveBeenCalled();
+  });
+
+  test('fails when no server can be made', async () => {
+    const factory = () => {
+      throw new Error('no server');
+    };
+
+    await expect(warmUpHttp(factory)).rejects.toThrow('HTTP 500');
+  });
 });

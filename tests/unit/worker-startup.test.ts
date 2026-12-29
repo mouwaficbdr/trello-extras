@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const env = { MCP_ACCESS_KEY: 'k'.repeat(32), TRELLO_API_KEY: 'key', TRELLO_TOKEN: 'token' };
 
@@ -53,6 +53,38 @@ test('warms up without a request or a secret', async () => {
   expect(logged).not.toHaveBeenCalled();
   expect(fetch).not.toHaveBeenCalled();
   expect(secretsRead).toEqual([]);
+});
+
+describe('the rest of the path of a request', () => {
+  test('is prepared too, without sending anything', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const actual =
+      await vi.importActual<typeof import('../../src/warm-up.js')>('../../src/warm-up.js');
+    const warmUpHttp = vi.fn(actual.warmUpHttp);
+    vi.doMock('../../src/warm-up.js', () => ({ ...actual, warmUpHttp }));
+    const digest = vi.spyOn(crypto.subtle, 'digest');
+    const { TrelloClient } = await import('../../src/trello/client.js');
+    const request = vi.spyOn(TrelloClient.prototype, 'request');
+
+    await start();
+
+    await vi.waitFor(() => expect(request).toHaveBeenCalled());
+    await expect(request.mock.results[0]?.value).rejects.toThrow('Not sent');
+    expect(warmUpHttp).toHaveBeenCalled();
+    expect(digest).toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  test('logs any other failure than the expected refusal', async () => {
+    const { TrelloClient } = await import('../../src/trello/client.js');
+    vi.spyOn(TrelloClient.prototype, 'request').mockRejectedValue(new Error('broken'));
+
+    await start();
+
+    await vi.waitFor(() => expect(logged).toHaveBeenCalledWith(expect.stringContaining('broken')));
+  });
 });
 
 test.each([
