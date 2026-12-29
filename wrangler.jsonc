@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "trello-extras",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-17",
+  "send_metrics": false
+}
