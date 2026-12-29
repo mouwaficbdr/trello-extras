@@ -149,7 +149,9 @@ Claude keeps the list of tools and their descriptions, and may not notice that t
 
 1. Open the [connectors page](https://claude.ai/customize/connectors) and select the connector.
 2. Open the **...** menu at the top of its page, and refresh the list of tools.
-3. Start a new conversation. In Claude Code, start a new session: one that you resume keeps the old list.
+3. Start a new conversation.
+
+In Claude Code, start a new session: one that you resume keeps the old list. If you added the server with `claude mcp add`, this is all you need.
 
 ## If it does not work
 
