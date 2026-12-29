@@ -153,6 +153,15 @@ describe('add_board_member', () => {
     expect(trello.invited).toEqual(['dan@example.com']);
   });
 
+  it('says when an address was already invited, which is not a missing permission', async () => {
+    trello.fail(`PUT /boards/${BOARD}/members`, 403, 'Member already invited');
+
+    const { text, isError } = await add(['dan@example.com']);
+
+    expect(isError).toBe(false);
+    expect(text).toBe('- dan@example.com: already invited to "Product", left as is');
+  });
+
   it('never changes the role of someone who is already on the board', async () => {
     const { text, isError } = await add(['me', 'Sam']);
 
