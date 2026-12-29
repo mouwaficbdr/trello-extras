@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { TrelloClient } from '../trello/client.js';
+import { registerListTools } from './lists.js';
 import { registerMemberTools } from './members.js';
 
 export interface ToolOptions {
@@ -11,4 +12,5 @@ export interface ToolOptions {
 // they are created once per isolate.
 export function registerTools(server: McpServer, { trello }: ToolOptions): void {
   registerMemberTools(server, trello);
+  registerListTools(server, trello);
 }

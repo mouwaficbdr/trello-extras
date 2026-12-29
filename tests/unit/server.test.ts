@@ -28,7 +28,14 @@ test('describes every tool to the client', async () => {
 
   const { tools } = await client.listTools();
 
-  expect(tools.map(({ name }) => name)).toEqual(['assign_members', 'unassign_members']);
+  expect(tools.map(({ name }) => name)).toEqual([
+    'assign_members',
+    'unassign_members',
+    'list_archived_lists',
+    'move_all_cards',
+    'archive_all_cards',
+    'copy_list',
+  ]);
   for (const { title, description, annotations } of tools) {
     expect(title).toBeTruthy();
     expect(description).toBeTruthy();
