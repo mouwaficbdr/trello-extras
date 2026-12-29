@@ -159,7 +159,9 @@ describe('add_board_member', () => {
     const { text, isError } = await add(['dan@example.com']);
 
     expect(isError).toBe(false);
-    expect(text).toBe('- dan@example.com: already invited to "Product", left as is');
+    expect(text).toBe(
+      '- dan@example.com: already invited to "Product", so nothing changed, not even their role',
+    );
   });
 
   it('never changes the role of someone who is already on the board', async () => {

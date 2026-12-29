@@ -224,7 +224,9 @@ async function addMembers(
     if ('error' in outcome) {
       // Trello answers as if a permission was missing.
       if (outcome.error.message.includes('already invited')) {
-        lines.push(`${inline(email)}: already invited to ${boardName}, left as is`);
+        lines.push(
+          `${inline(email)}: already invited to ${boardName}, so nothing changed, not even their role`,
+        );
       } else failures.push({ what: inline(email), error: outcome.error });
     } else lines.push(`${inline(email)}: invited to ${boardName} as ${role}, by email`);
   }
