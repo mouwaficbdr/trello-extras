@@ -26,7 +26,7 @@ Stay in the `trello-extras` folder for all the `npx wrangler` commands that foll
 
 On a new account, the last command asks you to choose a `workers.dev` subdomain. It then shows the address of your server, such as `https://trello-extras.YOUR_SUBDOMAIN.workers.dev`. Keep it for step 3.
 
-At this point the server refuses every request, because it has no credentials yet.
+At this point the server is online, but its tools do not work yet, because it has no credentials.
 
 ## 2. Add the credentials
 

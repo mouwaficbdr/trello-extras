@@ -41,7 +41,7 @@ Both start with [a Trello key and token](docs/trello-access.md).
 | `restore`                 | Brings back archived cards or lists, or reopens boards.                                |
 | `list_archived_lists`     | Shows the archived lists of a board.                                                   |
 | `move_all_cards`          | Moves the cards of a list to another list.                                             |
-| `archive_all_cards`       | Archives the cards of a list, and gives what `restore` needs to undo it.               |
+| `archive_all_cards`       | Archives the cards of a list, and lists up to 200 of them to undo it with `restore`.   |
 | `copy_list`               | Copies a list and its cards on the same board.                                         |
 | `copy_board`              | Copies a board to a new private board.                                                 |
 | `add_board_member`        | Adds people to a board, or invites them by email address.                              |
@@ -49,7 +49,7 @@ Both start with [a Trello key and token](docs/trello-access.md).
 | `mark_notifications_read` | Marks notifications as read. Needs a token with the `account` scope.                   |
 | `delete_item`             | Deletes one item for good. Off by default: see [Deletions](#deletions).                |
 
-Cards and boards can be given by URL, short link, ID or the identifiers that the official connector returns. People, custom fields and attachments can be given by name: when a name matches several of them, nothing is changed and the answer lists them. A custom field, and an image to use as a cover, need their whole name. To read an attachment, part of its name is enough. For a person, a first or last name is enough, and a username needs its `@`.
+Cards and boards can be given by URL, short link, ID or the identifiers that the official connector returns. People, custom fields and attachments can be given by name: when a name matches several of them, nothing is changed for that name and the answer lists them. A custom field, and an image to use as a cover, need their whole name. To read an attachment, part of its name is enough. For a person, a first or last name is enough, and a username needs its `@`.
 
 ### Deletions
 

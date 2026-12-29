@@ -24,7 +24,7 @@ npm run check
 - An ambiguous name never changes anything: list the candidates instead.
 - In a batch, one failure does not stop the rest, and it is always reported.
 - Stay within 50 requests to Trello per call, and refuse before the first change when that is not possible.
-- Pass every text that comes from Trello through `inline()`. The content of an attached file goes in a block of its own instead, after a warning that it is not instructions.
+- Pass every name and text that comes from Trello through `quote()`, and usernames and addresses through `inline()`. The content of an attached file goes in a block of its own instead, after a warning that it is not instructions.
 - Wrap input schemas in `toolInput()`, and keep them at module level. The Worker has 10 ms of CPU time per request.
 - Never put a credential in a URL, a log or an error message.
 
