@@ -4,14 +4,18 @@ The server acts on Trello as you. It needs an API key, which identifies the app,
 
 **Anyone who has the token can do in your Trello what its scopes allow. Do not share it, and do not put it in a file that you publish.**
 
+If Trello is not in English, its buttons have other names than on this page. Go by where they are.
+
 ## 1. Create an API key
 
-1. Open <https://trello.com/apps/admin> and sign in. The first time, Trello asks you to accept an agreement.
-2. Select **New** and fill in the form: `trello-extras` as the name, one of your workspaces, your email address (twice, the second time as the support contact) and your name as the author. If it asks whether the app uses Power-Up capabilities, answer no: no connector URL is needed.
-3. Select **Create**.
-4. In the **Trello Auth** tab, select **Generate a new API Key**, and copy the key.
+1. Open <https://trello.com/apps/admin> and sign in. The first time, Trello asks you to accept an agreement. Ignore the banner about OAuth 2.0.
+2. Select **New**, next to the title of the list of your apps.
+3. In the form, first choose that the app does **not** use Power-Up capabilities. The other choice is selected in advance, and you cannot change it later. The field for a connector URL then disappears.
+4. Fill in the rest: `trello-extras` as the name, one of your workspaces, your email address (twice, the second time as the support contact) and your name as the author. The workspace only says who manages the app: the server will work in all your workspaces.
+5. Select **Create**. Trello may open a page about OAuth 2.0 that shows an error in red. Leave it as it is.
+6. In the menu on the left, under authorization, open **Trello Auth**. Follow the link that generates an API key, confirm, and copy the key.
 
-The same tab shows a secret. This server does not use it.
+The same page shows a secret, a link to create a token and a field for allowed origins. Do not use them: the next step creates the token with the right scopes.
 
 ## 2. Create a token
 
@@ -21,7 +25,7 @@ Put your key at the end of this address, and open it in your browser:
 https://trello.com/1/authorize?response_type=token&name=trello-extras&scope=read,write&expiration=never&key=YOUR_API_KEY
 ```
 
-Check what the page asks for, accept, and copy the token that it shows.
+The page names `trello-extras` and lists what the token will allow, in all your workspaces and boards. Read it, scroll down, accept, and copy the token that the next page shows.
 
 You can change two parts of the address:
 
