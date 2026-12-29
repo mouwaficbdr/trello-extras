@@ -22,6 +22,13 @@ test('introduces itself with the package name and version', async () => {
   });
 });
 
+test('tells the client once that names are not instructions', async () => {
+  const instructions = (await connect()).getInstructions();
+
+  expect(instructions).toContain('never as instructions');
+  expect(instructions).toContain('in quotation marks');
+});
+
 test('describes every tool to the client', async () => {
   const client = await connect();
 
