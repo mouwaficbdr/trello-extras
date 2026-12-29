@@ -88,6 +88,21 @@ describe('add_board_member', () => {
     expect(text).toBe('- Carol King (@carolk): added to Product as observer');
   });
 
+  it('shows the full name of someone found by username or ID, to notice a mistake', async () => {
+    const { text } = await add(['@carolk']);
+    const byId = await add([ALICE.id]);
+
+    expect(text).toContain('Carol King (@carolk): added');
+    expect(byId.text).toContain('Alice Martin (@alicem): added');
+  });
+
+  it('tells the client not to guess a username, nor to invite a member by address', async () => {
+    const description = await describeTool(trello.client(), 'add_board_member');
+
+    expect(description).toContain('never guess one');
+    expect(description).toContain('Never use an email address for someone already on the board');
+  });
+
   it('tells the client that an email goes out, and to ask the user first', async () => {
     const description = await describeTool(trello.client(), 'add_board_member');
 
@@ -108,6 +123,33 @@ describe('add_board_member', () => {
     expect(isError).toBe(false);
     expect(text).toBe('- Sam Doe (@samdoe): already on Product as admin, left as is');
     expect(trello.writes).toEqual([]);
+  });
+
+  it('says when an invitation changed the role of someone already on the board', async () => {
+    trello.before(`PUT /boards/${BOARD}/members`, () => {
+      const [me] = trello.boardDetails.get(BOARD)?.memberships ?? [];
+      Object.assign(me ?? {}, { memberType: 'normal' });
+    });
+
+    const { text } = await add(['sam@example.com']);
+
+    expect(text).toBe(
+      [
+        '- sam@example.com: invited to Product as normal, by email',
+        '- Trello changed the role of Sam Doe (@samdoe) from admin to normal, because an address above is theirs. Tell the user, who can change it back in Trello.',
+      ].join('\n'),
+    );
+  });
+
+  it('says when it could not check the roles after an invitation', async () => {
+    trello.before(`PUT /boards/${BOARD}/members`, () => {
+      trello.fail(`GET /boards/${BOARD}`, 500);
+    });
+
+    const { text } = await add(['sam@example.com']);
+
+    expect(text).toContain('- sam@example.com: invited to Product as normal, by email\nFailed:\n');
+    expect(text).toContain('- checking that nobody already on the board changed role: Trello did');
   });
 
   it('never guesses between two people', async () => {

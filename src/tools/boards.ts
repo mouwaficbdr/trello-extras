@@ -76,7 +76,7 @@ export function registerBoardTools(server: McpServer, trello: TrelloClient): voi
     {
       title: 'Add people to a board',
       description:
-        'Add people to a Trello board, or invite them by email address. The official Trello connector cannot do this. They get access to the whole board, and Trello may notify them. An email address sends an invitation email to that person: only use one after the user has explicitly agreed to invite this exact address. To put someone on a card, use assign_members. A name that matches several people is never guessed; the result lists them, so ask the user which one. People already on the board keep their role.',
+        'Add people to a Trello board, or invite them by email address. The official Trello connector cannot do this. They get access to the whole board, and Trello may notify them. An email address sends an invitation email to that person: only use one after the user has explicitly agreed to invite this exact address. To put someone on a card, use assign_members. A name that matches several people is never guessed; the result lists them, so ask the user which one. Usernames are shared by all of Trello, so a wrong one gives access to a stranger: only use one that the user or a Trello result gave, never guess one. People already on the board keep their role when given by name, @username or ID. Never use an email address for someone already on the board, because Trello may replace their role.',
       inputSchema: addInput,
       annotations: {
         readOnlyHint: false,
@@ -135,17 +135,18 @@ async function addMembers(
   const others = references.filter((reference) => !isEmail(reference));
   const names = others.filter((reference) => !isDirect(reference));
 
-  // The board, its workspace when there are names, and at most two requests per person.
+  // The board, again after an invitation, its workspace when there are names, and
+  // at most two requests per person.
   ensureBudget(
     trello,
-    1 + (names.length > 0 ? 1 : 0) + references.length + (others.length - names.length),
+    1 +
+      (emails.length > 0 ? 1 : 0) +
+      (names.length > 0 ? 1 : 0) +
+      references.length +
+      (others.length - names.length),
   );
 
-  const target = await trello.request<Board>(
-    'GET',
-    path`/boards/${parseId('board', input.board)}`,
-    { query: { fields: 'name,idOrganization,memberships' } },
-  );
+  const target = await readBoard(trello, parseId('board', input.board));
   const boardName = inline(target.name);
   const workspace =
     names.length > 0 ? await settle(() => readWorkspace(trello, target)) : undefined;
@@ -188,7 +189,42 @@ async function addMembers(
     if ('error' in outcome) failures.push({ what: inline(email), error: outcome.error });
     else lines.push(`${inline(email)}: invited to ${boardName} as ${role}, by email`);
   }
+  if (emails.length > 0) {
+    const changes = await settle(() => describeRoleChanges(trello, target));
+    if ('value' in changes) lines.push(...changes.value);
+    else {
+      failures.push({
+        what: 'checking that nobody already on the board changed role',
+        error: changes.error,
+      });
+    }
+  }
   return report(lines, failures);
+}
+
+function readBoard(trello: TrelloClient, id: string): Promise<Board> {
+  return trello.request('GET', path`/boards/${id}`, {
+    query: { fields: 'name,idOrganization,memberships' },
+  });
+}
+
+/**
+ * An address does not say whether its owner is already on the board, and Trello
+ * may then give them the role of the invitation.
+ */
+async function describeRoleChanges(trello: TrelloClient, before: Board): Promise<string[]> {
+  const after = await readBoard(trello, before.id);
+  const lines: string[] = [];
+  for (const { idMember, memberType } of before.memberships) {
+    const now = after.memberships.find((membership) => membership.idMember === idMember);
+    if (now === undefined || now.memberType === memberType) continue;
+    const person = await settle(() => readPerson(trello, idMember));
+    const name = 'value' in person ? describeMembers([person.value]) : idMember;
+    lines.push(
+      `Trello changed the role of ${name} from ${memberType} to ${now.memberType}, because an address above is theirs. Tell the user, who can change it back in Trello.`,
+    );
+  }
+  return lines;
 }
 
 function isEmail(reference: string): boolean {
