@@ -89,7 +89,8 @@ export function registerBoardTools(server: McpServer, trello: TrelloClient): voi
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
-        idempotentHint: true,
+        // An invitation by email may go out again.
+        idempotentHint: false,
         openWorldHint: true,
       },
     },
