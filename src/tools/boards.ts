@@ -221,8 +221,12 @@ async function addMembers(
     const outcome = await batch.attempt(() =>
       trello.request('PUT', path`/boards/${target.id}/members`, { query: { email, type: role } }),
     );
-    if ('error' in outcome) failures.push({ what: inline(email), error: outcome.error });
-    else lines.push(`${inline(email)}: invited to ${boardName} as ${role}, by email`);
+    if ('error' in outcome) {
+      // Trello answers as if a permission was missing.
+      if (outcome.error.message.includes('already invited')) {
+        lines.push(`${inline(email)}: already invited to ${boardName}, left as is`);
+      } else failures.push({ what: inline(email), error: outcome.error });
+    } else lines.push(`${inline(email)}: invited to ${boardName} as ${role}, by email`);
   }
   if (emails.length > 0) {
     const changes = await settle(() => describeRoleChanges(trello, target));
