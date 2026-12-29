@@ -12,6 +12,8 @@ You need:
 
 Type the commands of this page in a terminal: Terminal on macOS and Linux, Command Prompt on Windows.
 
+If this computer already uses another Cloudflare account, [replace the login command](#if-this-computer-already-uses-another-cloudflare-account), so that you do not lose that connection.
+
 ```sh
 git clone https://github.com/mouwaficbdr/trello-extras.git
 cd trello-extras
@@ -22,11 +24,24 @@ npx wrangler deploy
 
 Stay in the `trello-extras` folder for all the `npx wrangler` commands that follow: they do not work elsewhere. If you open a new terminal, go back to it with `cd`.
 
-`npx wrangler login` opens your browser to connect your Cloudflare account. If you have several accounts, check which one is used with `npx wrangler whoami`.
+`npx wrangler login` opens your browser to connect your Cloudflare account. Check the email address on the page before you authorize it. If Wrangler recommends another tool named `cf`, ignore it: this guide does not need it.
 
-On a new account, the last command asks you to choose a `workers.dev` subdomain. It then shows the address of your server, such as `https://trello-extras.YOUR_SUBDOMAIN.workers.dev`. Keep it for step 3.
+On a new account, the last command asks you to choose a `workers.dev` subdomain. All your Workers will share it, so choose a name that you want to keep. Type the name alone, without `.workers.dev`.
+
+The command then shows the address of your server, such as `https://trello-extras.YOUR_SUBDOMAIN.workers.dev`. Keep it for step 3. With a new subdomain, the browser may show a security error for a few minutes: wait, then reload the page.
 
 At this point the server is online, but its tools do not work yet, because it has no credentials.
+
+### If this computer already uses another Cloudflare account
+
+`npx wrangler login` replaces the connection that is there. To keep it, run these two commands in the `trello-extras` folder instead. They connect your account under a name, here `personal`, and use it in this folder only. Cloudflare still marks them as experimental:
+
+```sh
+npx wrangler auth create personal
+npx wrangler auth activate personal
+```
+
+Then `npx wrangler whoami` has to show the right account before you run `npx wrangler deploy`.
 
 ## 2. Add the credentials
 
@@ -36,11 +51,23 @@ The access key protects your server: only those who have it can use it. Create o
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Save it in your password manager. Then run these commands. Each one asks for a value, which is not shown while you paste it:
+Save it in your password manager. Then run the three commands below **one at a time**. Each one asks for a value: paste it, press Enter, and wait for the end before you run the next one. Only asterisks appear while you paste.
+
+The access key that you just created:
 
 ```sh
 npx wrangler secret put MCP_ACCESS_KEY
+```
+
+The API key of Trello:
+
+```sh
 npx wrangler secret put TRELLO_API_KEY
+```
+
+The token of Trello:
+
+```sh
 npx wrangler secret put TRELLO_TOKEN
 ```
 
@@ -52,8 +79,9 @@ To check that the server is online, open its address followed by `/health`. It a
 
 1. Open the [connectors page](https://claude.ai/customize/connectors), select **Add**, then **Add custom connector**.
 2. Enter the address of your server followed by `/mcp`, such as `https://trello-extras.YOUR_SUBDOMAIN.workers.dev/mcp`, and continue.
-3. As the sign-in method, choose **API key**, even if Claude has marked another one as **Detected**. Send it as **Authorization: Bearer**, and paste your access key alone.
-4. Select **Add**. If the connector then shows **Connect**, select it.
+3. As the sign-in method, keep or choose **API key**, sent as **Authorization: Bearer**.
+4. In the **API key** field, paste your access key alone, the one that you saved as `MCP_ACCESS_KEY`. It is **not** the API key of Trello.
+5. Select **Add**. If the connector then shows **Connect**, select it. Its page lists 18 tools, or 19 if you [allow deletions](#allow-deletions).
 
 If the dialog does not offer **API key**, choose **No sign-in**, open **Request headers** (it may be under **Advanced**), and add the header `x-api-key` with your access key as its value.
 
