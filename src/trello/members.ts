@@ -1,6 +1,6 @@
 import { parseId } from './ids.js';
 import { isSaidIn, words } from './names.js';
-import { inline } from './text.js';
+import { inline, quote } from './text.js';
 
 export interface Member {
   id: string;
@@ -16,8 +16,9 @@ export function isMe(reference: string): boolean {
   return reference.trim().toLowerCase() === 'me';
 }
 
+/** The name to show for someone, in quotation marks. */
 export function nameOf(member: Member): string {
-  return inline(member.fullName || member.username);
+  return quote(member.fullName || member.username);
 }
 
 /** Whether the reference is an ID or an ARI, which needs no list of people to be read. */
@@ -55,7 +56,7 @@ export function matchMembers(reference: string, candidates: readonly Member[]): 
   return [owner, ...named.filter(({ id }) => id !== owner.id)];
 }
 
-/** Lists people as "Full Name (@username)", with a detail about each when given. */
+/** Lists people as '"Full Name" (@username)', with a detail about each when given. */
 export function describeMembers(
   members: readonly Member[],
   detail?: (member: Member) => string,

@@ -54,9 +54,9 @@ describe('assign_members', () => {
     for (const card of cards) expect(card.idMembers.toSorted()).toEqual([ME.id, ALICE.id]);
     expect(text).toBe(
       [
-        '- Login (https://trello.com/c/card0001): added Alice Martin, Sam Doe',
-        '- Search (https://trello.com/c/card0002): added Alice Martin, Sam Doe',
-        '- Export (https://trello.com/c/card0003): added Alice Martin, Sam Doe',
+        '- "Login" (https://trello.com/c/card0001): added "Alice Martin", "Sam Doe"',
+        '- "Search" (https://trello.com/c/card0002): added "Alice Martin", "Sam Doe"',
+        '- "Export" (https://trello.com/c/card0003): added "Alice Martin", "Sam Doe"',
       ].join('\n'),
     );
   });
@@ -81,7 +81,7 @@ describe('assign_members', () => {
 
     const { text } = await call('assign_members', { cards: ['card0001'], members: ['me'] });
 
-    expect(text).toContain('added Sam Doe');
+    expect(text).toContain('added "Sam Doe"');
     expect(trello.calls.map(({ path }) => path)).not.toContain(`/boards/${BOARD}/members`);
   });
 
@@ -94,7 +94,7 @@ describe('assign_members', () => {
     });
 
     expect(text).toBe(
-      '- Login (https://trello.com/c/card0001): added Bob Stone; already there: Alice Martin',
+      '- "Login" (https://trello.com/c/card0001): added "Bob Stone"; already there: "Alice Martin"',
     );
     expect(trello.writes).toEqual([`POST /cards/${id(1001)}/idMembers?value=${BOB.id}`]);
   });
@@ -111,7 +111,7 @@ describe('assign_members', () => {
     });
 
     expect(isError).toBe(false);
-    expect(text).toBe('- Login (https://trello.com/c/card0001): already there: Alice Martin');
+    expect(text).toBe('- "Login" (https://trello.com/c/card0001): already there: "Alice Martin"');
   });
 
   it('adds nobody for an ambiguous name, lists the candidates, and still does the rest', async () => {
@@ -124,9 +124,9 @@ describe('assign_members', () => {
 
     expect(isError).toBe(false);
     expect(card.idMembers).toEqual([ME.id]);
-    expect(text).toContain('Failed:\n- "Alice" on Login (https://trello.com/c/card0001): ');
-    expect(text).toContain('Alice Martin (@alicem, board Sales)');
-    expect(text).toContain('Alice Dupont (@adupont, board Sales)');
+    expect(text).toContain('Failed:\n- "Alice" on "Login" (https://trello.com/c/card0001): ');
+    expect(text).toContain('"Alice Martin" (@alicem, board "Sales")');
+    expect(text).toContain('"Alice Dupont" (@adupont, board "Sales")');
   });
 
   it('treats a name as ambiguous when it means someone else on another card', async () => {
@@ -140,7 +140,7 @@ describe('assign_members', () => {
 
     for (const card of cards) expect(card.idMembers).toEqual([ME.id]);
     expect(text).toContain(
-      'Alice Martin (@alicem, board Product), Alice Dupont (@adupont, board Sales)',
+      '"Alice Martin" (@alicem, board "Product"), "Alice Dupont" (@adupont, board "Sales")',
     );
     expect(text.match(/several people/g)).toHaveLength(1);
   });
@@ -157,9 +157,9 @@ describe('assign_members', () => {
     expect(isError).toBe(false);
     expect(first.idMembers).toEqual([BOB.id]);
     expect(second.idMembers).toEqual([]);
-    expect(text).toContain('- Login (https://trello.com/c/card0001): added Bob Stone');
+    expect(text).toContain('- "Login" (https://trello.com/c/card0001): added "Bob Stone"');
     expect(text).toContain(
-      '- "Bob" on Offer (https://trello.com/c/card0002): Bob Stone (@bob) is not a member of the board Sales.',
+      '- "Bob" on "Offer" (https://trello.com/c/card0002): "Bob Stone" (@bob) is not a member of the board "Sales".',
     );
   });
 
@@ -175,9 +175,9 @@ describe('assign_members', () => {
     expect(isError).toBe(true);
     expect(text.match(/Zoe/g)).toHaveLength(1);
     expect(text).toContain(
-      '"Zoe" on Login (https://trello.com/c/card0001), Search (https://trello.com/c/card0002): ',
+      '"Zoe" on "Login" (https://trello.com/c/card0001), "Search" (https://trello.com/c/card0002): ',
     );
-    expect(text).toContain('Alice Martin (@alicem)');
+    expect(text).toContain('"Alice Martin" (@alicem)');
     expect(trello.writes).toEqual([]);
   });
 
@@ -213,7 +213,7 @@ describe('assign_members', () => {
     });
 
     expect(isError).toBe(false);
-    expect(text).toContain('Login (https://trello.com/c/card0001): added Bob Stone');
+    expect(text).toContain('"Login" (https://trello.com/c/card0001): added "Bob Stone"');
     expect(text).toContain('- card "card0009": Trello did not find');
     expect(text).toContain('- card "not a card": ');
   });
@@ -229,7 +229,9 @@ describe('assign_members', () => {
     });
 
     expect(second.idMembers).toEqual([BOB.id]);
-    expect(text).toContain('- Bob Stone on Login (https://trello.com/c/card0001): Trello refused');
+    expect(text).toContain(
+      '- "Bob Stone" on "Login" (https://trello.com/c/card0001): Trello refused',
+    );
   });
 
   it('accepts the same card and the same person given twice', async () => {
@@ -240,7 +242,7 @@ describe('assign_members', () => {
       members: ['me', '@samdoe', ME.id],
     });
 
-    expect(text).toBe('- Login (https://trello.com/c/card0001): added Sam Doe');
+    expect(text).toBe('- "Login" (https://trello.com/c/card0001): added "Sam Doe"');
     expect(trello.writes).toHaveLength(1);
   });
 
@@ -262,7 +264,7 @@ describe('assign_members', () => {
     });
 
     expect(card.idMembers).toEqual([BOB.id]);
-    expect(text).toContain('- "Alice" on Login (https://trello.com/c/card0001): Trello refused');
+    expect(text).toContain('- "Alice" on "Login" (https://trello.com/c/card0001): Trello refused');
   });
 
   it('still assigns the others when the account cannot be read', async () => {
@@ -272,7 +274,9 @@ describe('assign_members', () => {
     const { text } = await call('assign_members', { cards: ['card0001'], members: ['me', 'Bob'] });
 
     expect(card.idMembers).toEqual([BOB.id]);
-    expect(text).toContain('- "me" on Login (https://trello.com/c/card0001): Trello is receiving');
+    expect(text).toContain(
+      '- "me" on "Login" (https://trello.com/c/card0001): Trello is receiving',
+    );
   });
 
   it('stops asking Trello once the token is rejected', async () => {
@@ -360,7 +364,9 @@ describe('unassign_members', () => {
 
     expect(isError).toBe(false);
     expect(card.idMembers).toEqual([BOB.id]);
-    expect(text).toBe('- Login (https://trello.com/c/card0001): removed Sam Doe, Alice Martin');
+    expect(text).toBe(
+      '- "Login" (https://trello.com/c/card0001): removed "Sam Doe", "Alice Martin"',
+    );
   });
 
   it('looks for a name on the card, not on the whole board', async () => {
@@ -383,7 +389,7 @@ describe('unassign_members', () => {
     expect(isError).toBe(true);
     expect([first.idMembers, second.idMembers]).toEqual([[ALICE.id], [OTHER_ALICE.id]]);
     expect(text).toContain(
-      'Alice Martin (@alicem, card Login), Alice Dupont (@adupont, card Offer)',
+      '"Alice Martin" (@alicem, card "Login"), "Alice Dupont" (@adupont, card "Offer")',
     );
   });
 
@@ -399,8 +405,8 @@ describe('unassign_members', () => {
     expect(isError).toBe(false);
     expect(text).toBe(
       [
-        '- Login (https://trello.com/c/card0001): removed Bob Stone',
-        '- Search (https://trello.com/c/card0002): was not assigned: Bob Stone',
+        '- "Login" (https://trello.com/c/card0001): removed "Bob Stone"',
+        '- "Search" (https://trello.com/c/card0002): was not assigned: "Bob Stone"',
       ].join('\n'),
     );
   });
@@ -417,7 +423,7 @@ describe('unassign_members', () => {
     });
 
     expect(isError).toBe(false);
-    expect(text).toBe('- Login (https://trello.com/c/card0001): was not assigned: Bob Stone');
+    expect(text).toBe('- "Login" (https://trello.com/c/card0001): was not assigned: "Bob Stone"');
   });
 
   it('says who is on the card when the name matches nobody there', async () => {
@@ -430,7 +436,7 @@ describe('unassign_members', () => {
 
     expect(isError).toBe(true);
     expect(text).toContain('matches nobody');
-    expect(text).toContain('Bob Stone (@bob)');
+    expect(text).toContain('"Bob Stone" (@bob)');
     expect(trello.writes).toEqual([]);
   });
 
@@ -443,7 +449,7 @@ describe('unassign_members', () => {
     });
 
     expect(isError).toBe(false);
-    expect(text).toBe('- Login (https://trello.com/c/card0001): was not assigned: Sam Doe');
+    expect(text).toBe('- "Login" (https://trello.com/c/card0001): was not assigned: "Sam Doe"');
     expect(trello.writes).toEqual([]);
   });
 });
@@ -462,8 +468,8 @@ describe('a username that is also the last name of someone else', () => {
     const said = await call(tool, { cards: [card.id], members: ['Martin'] });
 
     expect(said.isError).toBe(true);
-    expect(said.text).toContain('Paul Martin (@pmartin');
-    expect(said.text).toContain('Bob Stone (@martin');
+    expect(said.text).toContain('"Paul Martin" (@pmartin');
+    expect(said.text).toContain('"Bob Stone" (@martin');
     expect(trello.writes).toEqual([]);
 
     const exact = await call(tool, { cards: [card.id], members: ['@martin'] });

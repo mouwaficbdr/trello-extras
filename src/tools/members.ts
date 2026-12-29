@@ -12,7 +12,7 @@ import {
   nameOf,
 } from '../trello/members.js';
 import { path } from '../trello/path.js';
-import { inline } from '../trello/text.js';
+import { quote } from '../trello/text.js';
 import {
   Batch,
   ensureBudget,
@@ -145,7 +145,7 @@ async function changeMembers(
   for (const card of cards) {
     const people = peopleAround(card);
     const place =
-      action === 'assign' ? `board ${inline(card.board.name)}` : `card ${inline(card.name)}`;
+      action === 'assign' ? `board ${quote(card.board.name)}` : `card ${quote(card.name)}`;
     if ('value' in people) everyone.add(people.value, place);
   }
   const resolved = new Map<string, Outcome<Member>>();
@@ -251,7 +251,7 @@ function findAround(
   return {
     error: new TrelloError(
       'not_found',
-      `${describeMembers([person.value])} is not a member of the board ${inline(card.board.name)}.`,
+      `${describeMembers([person.value])} is not a member of the board ${quote(card.board.name)}.`,
     ),
   };
 }

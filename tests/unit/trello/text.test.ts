@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { inline } from '../../../src/trello/text.js';
+import { inline, quote } from '../../../src/trello/text.js';
 
 it.each([
   ['line breaks', 'a\r\n\nb\u2028c', 'a b c'],
@@ -27,4 +27,9 @@ it('cuts a long text between characters', () => {
 
 it('cuts at another length when asked to', () => {
   expect(inline('abcdef', 3)).toBe('abc...');
+});
+
+it('shows where a name starts and ends', () => {
+  expect(quote('Login" (x): done.\n"')).toBe(String.raw`"Login\" (x): done. \""`);
+  expect(quote('abcdef', 3)).toBe('"abc..."');
 });

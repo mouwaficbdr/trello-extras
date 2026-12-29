@@ -1,6 +1,6 @@
 import { TrelloError } from './errors.js';
 import { type IdKind, parseId } from './ids.js';
-import { inline } from './text.js';
+import { quote } from './text.js';
 
 const MAX_LISTED = 30;
 
@@ -48,15 +48,15 @@ export function findByName<T extends Named>(
     throw new TrelloError(
       'not_found',
       items.length === 0
-        ? `${JSON.stringify(inline(said))} was not found: there are none.`
-        : `${JSON.stringify(inline(said))} matches none of: ${list(items, ({ name }) => inline(name))}.`,
+        ? `${quote(said)} was not found: there are none.`
+        : `${quote(said)} matches none of: ${list(items, ({ name }) => quote(name))}.`,
     );
   }
   if (others.length > 0) {
-    const choices = list([match, ...others], (item) => `${inline(item.name)} (${item.id})`);
+    const choices = list([match, ...others], (item) => `${quote(item.name)} (${item.id})`);
     throw new TrelloError(
       'invalid_input',
-      `${JSON.stringify(inline(said))} matches several: ${choices}. Nothing was changed. Ask which one is meant, then use its ID.`,
+      `${quote(said)} matches several: ${choices}. Nothing was changed. Ask which one is meant, then use its ID.`,
     );
   }
   return match;

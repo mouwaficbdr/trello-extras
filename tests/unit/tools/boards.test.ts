@@ -34,7 +34,7 @@ describe('copy_board', () => {
 
     expect(isError).toBe(false);
     expect(text).toBe(
-      'Copied Product, with its cards, to the new board Product (https://trello.com/b/copy0001). The copy is private.',
+      'Copied "Product", with its cards, to the new board "Product" (https://trello.com/b/copy0001). The copy is private.',
     );
     expect(trello.calls.at(-1)).toEqual({
       method: 'POST',
@@ -53,7 +53,7 @@ describe('copy_board', () => {
     const { text } = await copy({ board: BOARD, name: 'Product 2027', keep_cards: false });
 
     expect(text).toContain(
-      'Copied Product, without its cards, to the new board Product 2027 (https://trello.com/b/copy0001).',
+      'Copied "Product", without its cards, to the new board "Product 2027" (https://trello.com/b/copy0001).',
     );
     expect(trello.calls.at(-1)?.query).toMatchObject({
       name: 'Product 2027',
@@ -114,22 +114,22 @@ describe('add_board_member', () => {
     const { text, isError } = await add(['alice']);
 
     expect(isError).toBe(false);
-    expect(text).toBe('- Alice Martin (@alicem): added to Product as normal');
+    expect(text).toBe('- "Alice Martin" (@alicem): added to "Product" as normal');
     expect(trello.writes).toEqual([`PUT /boards/${BOARD}/members/${ALICE.id}?type=normal`]);
   });
 
   it('adds someone from outside the workspace by username', async () => {
     const { text } = await add(['@carolk'], 'observer');
 
-    expect(text).toBe('- Carol King (@carolk): added to Product as observer');
+    expect(text).toBe('- "Carol King" (@carolk): added to "Product" as observer');
   });
 
   it('shows the full name of someone found by username or ID, to notice a mistake', async () => {
     const { text } = await add(['@carolk']);
     const byId = await add([ALICE.id]);
 
-    expect(text).toContain('Carol King (@carolk): added');
-    expect(byId.text).toContain('Alice Martin (@alicem): added');
+    expect(text).toContain('"Carol King" (@carolk): added');
+    expect(byId.text).toContain('"Alice Martin" (@alicem): added');
   });
 
   it('tells the client not to guess a username, nor to invite a member by address', async () => {
@@ -149,7 +149,7 @@ describe('add_board_member', () => {
   it('invites an email address', async () => {
     const { text } = await add(['dan@example.com']);
 
-    expect(text).toBe('- dan@example.com: invited to Product as normal, by email');
+    expect(text).toBe('- dan@example.com: invited to "Product" as normal, by email');
     expect(trello.invited).toEqual(['dan@example.com']);
   });
 
@@ -157,7 +157,7 @@ describe('add_board_member', () => {
     const { text, isError } = await add(['me', 'Sam']);
 
     expect(isError).toBe(false);
-    expect(text).toBe('- Sam Doe (@samdoe): already on Product as admin, left as is');
+    expect(text).toBe('- "Sam Doe" (@samdoe): already on "Product" as admin, left as is');
     expect(trello.writes).toEqual([]);
   });
 
@@ -171,8 +171,8 @@ describe('add_board_member', () => {
 
     expect(text).toBe(
       [
-        '- sam@example.com: invited to Product as normal, by email',
-        '- Trello changed the role of Sam Doe (@samdoe) from admin to normal, because an address above is theirs. Tell the user, who can change it back in Trello.',
+        '- sam@example.com: invited to "Product" as normal, by email',
+        '- Trello changed the role of "Sam Doe" (@samdoe) from admin to normal, because an address above is theirs. Tell the user, who can change it back in Trello.',
       ].join('\n'),
     );
   });
@@ -184,7 +184,9 @@ describe('add_board_member', () => {
 
     const { text } = await add(['sam@example.com']);
 
-    expect(text).toContain('- sam@example.com: invited to Product as normal, by email\nFailed:\n');
+    expect(text).toContain(
+      '- sam@example.com: invited to "Product" as normal, by email\nFailed:\n',
+    );
     expect(text).toContain('- checking that nobody already on the board changed role: Trello did');
   });
 
@@ -195,7 +197,7 @@ describe('add_board_member', () => {
 
     const { text } = await add([ALICE.id]);
 
-    expect(text).toContain('already on Product as normal, but deactivated, left as is');
+    expect(text).toContain('already on "Product" as normal, but deactivated, left as is');
   });
 
   it('never guesses between two people', async () => {
@@ -204,7 +206,7 @@ describe('add_board_member', () => {
     const { text, isError } = await add(['Alice']);
 
     expect(isError).toBe(true);
-    expect(text).toContain('Alice Martin (@alicem), Alice Dupont (@adupont)');
+    expect(text).toContain('"Alice Martin" (@alicem), "Alice Dupont" (@adupont)');
     expect(trello.writes).toEqual([]);
   });
 
@@ -222,8 +224,8 @@ describe('add_board_member', () => {
     const { text, isError } = await add(['Alice', '@carolk']);
 
     expect(isError).toBe(false);
-    expect(text).toContain('- Carol King (@carolk): added to Product as normal\nFailed:\n');
-    expect(text).toContain('- Alice Martin (@alicem): Trello refused access.');
+    expect(text).toContain('- "Carol King" (@carolk): added to "Product" as normal\nFailed:\n');
+    expect(text).toContain('- "Alice Martin" (@alicem): Trello refused access.');
   });
 
   it('does not read the workspace when no name needs it', async () => {

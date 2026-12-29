@@ -3,7 +3,7 @@ import * as z from 'zod';
 import type { TrelloClient } from '../trello/client.js';
 import { parseId } from '../trello/ids.js';
 import { path } from '../trello/path.js';
-import { inline } from '../trello/text.js';
+import { quote } from '../trello/text.js';
 import {
   Batch,
   ensureBudget,
@@ -109,7 +109,7 @@ async function restore(
   });
 
   const results = await mapConcurrently([...found.values()], async (item) => {
-    const label = `${inline(item.name)}${item.shortUrl ? ` (${item.shortUrl})` : ''}`;
+    const label = `${quote(item.name)}${item.shortUrl ? ` (${item.shortUrl})` : ''}`;
     if (item.closed) {
       const outcome = await batch.attempt(() =>
         trello.request('PUT', route.path(item.id), { query: { closed: false } }),
@@ -159,7 +159,7 @@ function whyHidden(
   boards: ReadonlyMap<string, Container>,
 ): string | undefined {
   const board = item.board ?? boards.get(idBoard ?? '');
-  if (board?.closed) return `its board ${inline(board.name)} (${board.id}) is closed`;
-  if (list?.closed) return `its list ${inline(list.name)} (${list.id}) is archived`;
+  if (board?.closed) return `its board ${quote(board.name)} (${board.id}) is closed`;
+  if (list?.closed) return `its list ${quote(list.name)} (${list.id}) is archived`;
   return undefined;
 }

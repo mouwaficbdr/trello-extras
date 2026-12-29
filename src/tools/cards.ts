@@ -4,7 +4,7 @@ import type { TrelloClient } from '../trello/client.js';
 import { TrelloError } from '../trello/errors.js';
 import { parseId } from '../trello/ids.js';
 import { path } from '../trello/path.js';
-import { inline } from '../trello/text.js';
+import { quote } from '../trello/text.js';
 import { answer } from './answer.js';
 import { findAttachment, readCardAttachments } from './attachments.js';
 import { Batch, ensureBudget, type Failure, mapConcurrently, report, unique } from './batch.js';
@@ -239,7 +239,7 @@ async function setCover(
     const image = findAttachment(card, attachment);
     id = card.id;
     cover = { idAttachment: image.id };
-    shown = inline(image.name);
+    shown = quote(image.name);
   } else {
     id = parseId('card', input.card);
     // Trello documents no way to remove a cover. This one is known to work.
@@ -318,7 +318,7 @@ async function copyChecklist(
         body: { idCard: card.id, idChecklistSource: idChecklist, name },
       }),
     );
-    if ('value' in outcome) return `${labelOf(card)}: added the checklist ${inline(name)}`;
+    if ('value' in outcome) return `${labelOf(card)}: added the checklist ${quote(name)}`;
     failures.push({ what: labelOf(card), error: outcome.error });
     return undefined;
   });

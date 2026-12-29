@@ -2,7 +2,7 @@ import * as z from 'zod';
 import type { TrelloClient } from '../trello/client.js';
 import { parseId } from '../trello/ids.js';
 import { path } from '../trello/path.js';
-import { inline } from '../trello/text.js';
+import { quote } from '../trello/text.js';
 import { type Batch, type Failure, mapConcurrently } from './batch.js';
 
 const reference = z.string().min(1).max(500);
@@ -40,7 +40,7 @@ export function readCard<T extends CardSummary>(
 }
 
 export function labelOf(card: CardSummary): string {
-  return `${inline(card.name)} (${card.shortUrl})`;
+  return `${quote(card.name)} (${card.shortUrl})`;
 }
 
 /**

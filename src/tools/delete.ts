@@ -6,7 +6,7 @@ import { parseId } from '../trello/ids.js';
 import { nameOf } from '../trello/members.js';
 import { findByName } from '../trello/names.js';
 import { path } from '../trello/path.js';
-import { inline } from '../trello/text.js';
+import { inline, quote } from '../trello/text.js';
 import { answer } from './answer.js';
 import { findAttachment, readCardAttachments } from './attachments.js';
 import { type CardSummary, labelOf, readCard } from './card.js';
@@ -143,10 +143,6 @@ function ensureNamed({ name }: Target, input: Input): void {
   );
 }
 
-function quote(text: string, maxLength?: number): string {
-  return JSON.stringify(inline(text, maxLength));
-}
-
 /** Without case, extra spaces and what a reader cannot see. Accents count: they change words. */
 function comparable(name: string): string {
   return inline(name.replace(/\p{Cf}|\ufe0f/gu, ''), Number.POSITIVE_INFINITY)
@@ -224,7 +220,7 @@ async function findChecklist(trello: TrelloClient, item: string, card: string): 
   const total = checkItems?.length ?? 0;
   return {
     name,
-    shown: `the checklist ${inline(name)}${place}, with its ${total} ${total === 1 ? 'item' : 'items'}`,
+    shown: `the checklist ${quote(name)}${place}, with its ${total} ${total === 1 ? 'item' : 'items'}`,
     path: route,
   };
 }
@@ -247,7 +243,7 @@ async function findChecklistItem(
   const found = findByName(item, items, { kind: 'checkItem', whole: true });
   return {
     name: found.name,
-    shown: `the item ${inline(found.name)} of the checklist ${inline(found.checklist)}, on ${labelOf(card)}`,
+    shown: `the item ${quote(found.name)} of the checklist ${quote(found.checklist)}, on ${labelOf(card)}`,
     path: path`/cards/${card.id}/checkItem/${found.id}`,
   };
 }
@@ -261,7 +257,7 @@ async function findAttached(
   const { id, name } = findAttachment(card, item, { whole: true });
   return {
     name,
-    shown: `the attachment ${inline(name)} of ${labelOf(card)}`,
+    shown: `the attachment ${quote(name)} of ${labelOf(card)}`,
     path: path`/cards/${card.id}/attachments/${id}`,
   };
 }
@@ -279,7 +275,7 @@ async function findLabel(trello: TrelloClient, item: string): Promise<Target> {
   const shade = color ?? 'no color';
   return {
     name: name || shade,
-    shown: `the label ${name ? inline(name) : 'without a name'} (${shade}), from the board ${inline(board.name)} and from all its cards`,
+    shown: `the label ${name ? quote(name) : 'without a name'} (${shade}), from the board ${quote(board.name)} and from all its cards`,
     path: route,
   };
 }

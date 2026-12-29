@@ -35,7 +35,7 @@ describe('list_notifications', () => {
 
     expect(text).toBe(
       [
-        `- 2026-12-29T16:02:52.763Z, unread: mentionedOnCard by Alice Martin, card Login (https://trello.com/c/card0001), board Product, "@samdoe can you look?" (${id(3)})`,
+        `- 2026-12-29T16:02:52.763Z, unread: mentionedOnCard by "Alice Martin", card "Login" (https://trello.com/c/card0001), board "Product", "@samdoe can you look?" (${id(3)})`,
         `- 2026-12-28T09:00:00.000Z, unread: cardDueSoon (${id(2)})`,
       ].join('\n'),
     );

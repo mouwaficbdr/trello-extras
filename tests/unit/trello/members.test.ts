@@ -79,9 +79,9 @@ describe('matchMembers', () => {
 describe('describeMembers', () => {
   it('gives the username, and a detail when there is one', () => {
     expect(describeMembers([ALICE, JEAN_LUC])).toBe(
-      "Alice Martin (@alicem), Jean-Luc N'Dour (@jl)",
+      `"Alice Martin" (@alicem), "Jean-Luc N'Dour" (@jl)`,
     );
-    expect(describeMembers([ALICE], () => 'on Sales')).toBe('Alice Martin (@alicem, on Sales)');
+    expect(describeMembers([ALICE], () => 'on Sales')).toBe('"Alice Martin" (@alicem, on Sales)');
   });
 
   it('shortens a long list', () => {
@@ -110,5 +110,5 @@ it('uses the username of someone who has no full name', () => {
 
   expect(matchMembers('ghost', [ALICE, nameless])).toEqual([nameless]);
   expect(matchMembers('alice', [ALICE, nameless])).toEqual([ALICE]);
-  expect(describeMembers([nameless])).toBe('ghost (@ghost)');
+  expect(describeMembers([nameless])).toBe('"ghost" (@ghost)');
 });

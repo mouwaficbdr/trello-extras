@@ -1,9 +1,6 @@
 const MAX_LENGTH = 80;
 
-/**
- * Text written by Trello users, for use inside a message: on one line and cut
- * short, so that a name cannot pass for a line of ours.
- */
+/** Puts text on one line and cuts it short, so that it cannot pass for a line of ours. */
 export function inline(text: string, maxLength = MAX_LENGTH): string {
   const line = text
     // Copies of the ASCII characters that no screen shows, but that a program reads.
@@ -13,4 +10,9 @@ export function inline(text: string, maxLength = MAX_LENGTH): string {
     .trim();
   const characters = [...line];
   return characters.length > maxLength ? `${characters.slice(0, maxLength).join('')}...` : line;
+}
+
+/** A name or another text written by Trello users, so that it shows where it starts and ends. */
+export function quote(text: string, maxLength?: number): string {
+  return JSON.stringify(inline(text, maxLength));
 }

@@ -37,7 +37,7 @@ const set = (field: string, value: unknown) =>
 
 describe('set_custom_field', () => {
   it.each([
-    ['a text', 'client', 'Acme', TEXT, { value: { text: 'Acme' } }, 'Acme'],
+    ['a text', 'client', 'Acme', TEXT, { value: { text: 'Acme' } }, '"Acme"'],
     ['a number', 'estimated hours', 3.5, NUMBER, { value: { number: '3.5' } }, '3.5'],
     ['a number given as text', 'hours', ' 12 ', NUMBER, { value: { number: '12' } }, '12'],
     [
@@ -65,15 +65,15 @@ describe('set_custom_field', () => {
       '2027-01-15 12:00 UTC',
     ],
     ['a checked box', 'billed', true, CHECKBOX, { value: { checked: 'true' } }, 'checked'],
-    ['an option by name', 'priority', 'high', LIST, { idValue: HIGH.id }, 'High'],
-    ['an option by ID', LIST.id, LOW.id, LIST, { idValue: LOW.id }, 'Low'],
-    ['the option with that exact name', 'priority', 'low', LIST, { idValue: LOW.id }, 'Low'],
+    ['an option by name', 'priority', 'high', LIST, { idValue: HIGH.id }, '"High"'],
+    ['an option by ID', LIST.id, LOW.id, LIST, { idValue: LOW.id }, '"Low"'],
+    ['the option with that exact name', 'priority', 'low', LIST, { idValue: LOW.id }, '"Low"'],
   ])('sets %s', async (_what, field, value, { id: idField }, sent, shown) => {
     const { text, isError } = await set(field, value);
 
     expect(isError).toBe(false);
     expect(card.customFields?.[idField]).toEqual(sent);
-    expect(text).toMatch(/^Login \(https:\/\/trello\.com\/c\/card0001\): .* is now /);
+    expect(text).toMatch(/^"Login" \(https:\/\/trello\.com\/c\/card0001\): .* is now /);
     expect(text).toContain(`is now ${shown}.`);
   });
 
@@ -100,15 +100,20 @@ describe('set_custom_field', () => {
     ['an empty text for a number', 'hours', ' ', 'needs a number'],
     ['a hexadecimal number', 'hours', '0x10', 'needs a number'],
     ['a number too large to write in full', 'hours', 1e30, 'needs a number'],
-    ['part of the name of an option', 'priority', 'very', 'matches none of: High, Low, Very low'],
+    [
+      'part of the name of an option',
+      'priority',
+      'very',
+      'matches none of: "High", "Low", "Very low"',
+    ],
     ['a yes for a number', 'hours', true, 'needs a number'],
     ['a vague date', 'signed on', 'next Friday', 'needs a date'],
     ['a day that does not exist', 'signed on', '2027-02-30', 'needs a date'],
     ['a time without an offset', 'signed on', '2027-01-15T09:00:00', 'needs a date'],
     ['a number for a date', 'signed on', 2027, 'needs a date'],
     ['a word for a box', 'billed', 'maybe', 'needs true or false'],
-    ['an unknown option', 'priority', 'urgent', 'matches none of: High, Low, Very low'],
-    ['an unknown field', 'severity', 'x', 'matches none of: Client, Estimated hours'],
+    ['an unknown option', 'priority', 'urgent', 'matches none of: "High", "Low", "Very low"'],
+    ['an unknown field', 'severity', 'x', 'matches none of: "Client", "Estimated hours"'],
   ])('refuses %s', async (_what, field, value, reason) => {
     const { text, isError } = await set(field, value);
 
@@ -133,7 +138,7 @@ describe('set_custom_field', () => {
     const { text, isError } = await set('priority', 'high');
 
     expect(isError).toBe(true);
-    expect(text).toContain('The board Product has no custom fields');
+    expect(text).toContain('The board "Product" has no custom fields');
   });
 
   it('refuses a type of field that it does not know', async () => {

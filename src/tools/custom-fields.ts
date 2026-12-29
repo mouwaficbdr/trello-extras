@@ -4,7 +4,7 @@ import type { TrelloClient } from '../trello/client.js';
 import { TrelloError } from '../trello/errors.js';
 import { findByName } from '../trello/names.js';
 import { path } from '../trello/path.js';
-import { inline } from '../trello/text.js';
+import { quote } from '../trello/text.js';
 import { answer } from './answer.js';
 import { type CardSummary, cardInput, labelOf, readCard } from './card.js';
 import { momentInput, showDate } from './dates.js';
@@ -89,14 +89,14 @@ async function setCustomField(
   if (definitions.length === 0) {
     throw new TrelloError(
       'not_found',
-      `The board ${inline(card.board.name)} has no custom fields. Someone must create them in Trello first.`,
+      `The board ${quote(card.board.name)} has no custom fields. Someone must create them in Trello first.`,
     );
   }
 
   const field = findByName(input.field, definitions.map(readField), { kind: 'customField' });
   const { body, shown } = toChange(field, input.value);
   await trello.request('PUT', path`/cards/${card.id}/customField/${field.id}/item`, { body });
-  return answer(`${labelOf(card)}: ${inline(field.name)} is now ${shown}.`);
+  return answer(`${labelOf(card)}: ${quote(field.name)} is now ${shown}.`);
 }
 
 function readField({ id, type, name, options, display }: FieldDefinition): Field {
@@ -119,7 +119,7 @@ function toChange(field: Field, value: Value): Change {
     case 'text': {
       const text = String(value);
       if (text === '') return { body: EMPTY, shown: 'empty' };
-      return { body: { value: { text } }, shown: inline(text) };
+      return { body: { value: { text } }, shown: quote(text) };
     }
     case 'number': {
       // Kept as text: a conversion would round long numbers.
@@ -146,12 +146,12 @@ function toChange(field: Field, value: Value): Change {
     }
     case 'list': {
       const option = findByName(String(value), field.options, { whole: true });
-      return { body: { idValue: option.id }, shown: inline(option.name) };
+      return { body: { idValue: option.id }, shown: quote(option.name) };
     }
     default:
       throw new TrelloError(
         'invalid_input',
-        `${inline(field.name)} is a field of type ${inline(field.type)}, which this tool cannot set.`,
+        `${quote(field.name)} is a field of type ${quote(field.type)}, which this tool cannot set.`,
       );
   }
 }
@@ -159,6 +159,6 @@ function toChange(field: Field, value: Value): Change {
 function unfit(field: Field, expected: string): TrelloError {
   return new TrelloError(
     'invalid_input',
-    `Nothing was changed: ${inline(field.name)} needs ${expected}, or null to empty it.`,
+    `Nothing was changed: ${quote(field.name)} needs ${expected}, or null to empty it.`,
   );
 }
