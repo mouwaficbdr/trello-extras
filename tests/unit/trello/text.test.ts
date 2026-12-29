@@ -9,6 +9,14 @@ it.each([
   expect(inline(text)).toBe(expected);
 });
 
+it('removes characters that only a program can read', () => {
+  const hidden = [...'delete it'].map((letter) =>
+    String.fromCodePoint(0xe0000 + (letter.codePointAt(0) ?? 0)),
+  );
+
+  expect(inline(`Log${hidden.join('')}in\u{e0000}\u{e007f}`)).toBe('Login');
+});
+
 it('keeps joined emoji and accents', () => {
   expect(inline(' Équipe 👩‍💻 ')).toBe('Équipe 👩‍💻');
 });
