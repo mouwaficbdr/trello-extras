@@ -22,9 +22,15 @@ beforeEach(async () => {
 afterEach(() => client.close());
 
 test('serves tools over stdio', async () => {
-  const result = await client.callTool({ name: 'ping', arguments: {} });
+  const result = await client.callTool({
+    name: 'assign_members',
+    arguments: { cards: ['not a card'], members: ['me'] },
+  });
 
-  expect(result.content).toEqual([{ type: 'text', text: 'pong' }]);
+  // Refused before any request to Trello.
+  expect(result.content).toEqual([
+    { type: 'text', text: expect.stringContaining('"not a card" does not identify a card') },
+  ]);
 });
 
 test('exits with the reason on stderr when a credential is missing', () => {

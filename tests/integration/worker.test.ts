@@ -50,11 +50,17 @@ describe.each([
     const client = await connect(headers, mode);
 
     const { tools } = await client.listTools();
-    const result = await client.callTool({ name: 'ping', arguments: {} });
+    const result = await client.callTool({
+      name: 'assign_members',
+      arguments: { cards: ['not a card'], members: ['me'] },
+    });
 
     expect(client.getProtocolEra()).toBe(era);
-    expect(tools.map((tool) => tool.name)).toEqual(['ping']);
-    expect(result.content).toEqual([{ type: 'text', text: 'pong' }]);
+    expect(tools.map((tool) => tool.name)).toContain('assign_members');
+    // Refused before any request to Trello.
+    expect(result.content).toEqual([
+      { type: 'text', text: expect.stringContaining('"not a card" does not identify a card') },
+    ]);
     await client.close();
   });
 
