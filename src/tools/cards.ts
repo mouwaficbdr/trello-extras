@@ -57,7 +57,7 @@ const coverInput = toolInput(
       .min(1)
       .max(500)
       .optional()
-      .describe('An image attached to the card to use as the cover: its name, or its ID.'),
+      .describe('An image attached to the card to use as the cover: its whole name, or its ID.'),
   }),
 );
 
@@ -236,7 +236,7 @@ async function setCover(
   let shown: string;
   if (attachment !== undefined) {
     const card = await readCardAttachments(trello, input.card);
-    const image = findAttachment(card, attachment);
+    const image = findAttachment(card, attachment, { whole: true });
     id = card.id;
     cover = { idAttachment: image.id };
     shown = quote(image.name);

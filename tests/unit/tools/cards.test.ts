@@ -182,7 +182,7 @@ describe('set_card_cover', () => {
   it('uses an attachment of the card, by name', async () => {
     const card = addCard(1, 'Login');
 
-    const { text, isError } = await set({ attachment: 'photo' });
+    const { text, isError } = await set({ attachment: 'photo.png' });
 
     expect(isError).toBe(false);
     expect(card.cover).toMatchObject({ color: null, idAttachment: id(500) });
@@ -199,7 +199,7 @@ describe('set_card_cover', () => {
     expect(text).toContain('no cover');
   });
 
-  it.each([{ color: 'none' }, { color: 'sky' }, { attachment: 'photo' }])(
+  it.each([{ color: 'none' }, { color: 'sky' }, { attachment: 'photo.png' }])(
     'fails when Trello leaves the cover as it was: %j',
     async (args) => {
       addCard(1, 'Login');
@@ -217,7 +217,7 @@ describe('set_card_cover', () => {
     card.cover = { color: null, idAttachment: id(501), idUploadedBackground: null } as never;
     trello.ignored.add('cover');
 
-    expect((await set({ attachment: 'photo' })).isError).toBe(true);
+    expect((await set({ attachment: 'photo.png' })).isError).toBe(true);
   });
 
   it.each([
@@ -239,6 +239,16 @@ describe('set_card_cover', () => {
     expect(isError).toBe(true);
     expect(text).toContain('either color or attachment');
     expect(trello.calls).toEqual([]);
+  });
+
+  it('does not take part of a name for the attachment', async () => {
+    addCard(1, 'Login');
+
+    const { text, isError } = await set({ attachment: 'photo' });
+
+    expect(isError).toBe(true);
+    expect(text).toContain('"photo" matches none of: "photo.png"');
+    expect(trello.writes).toEqual([]);
   });
 
   it('refuses an attachment that is not on the card', async () => {
