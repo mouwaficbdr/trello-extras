@@ -29,3 +29,19 @@ test('passes the request limit of the host to the Trello client', () => {
 test('sets no request limit by default', () => {
   expect(loadOptions(credentials).trello.remainingRequests).toBe(Number.POSITIVE_INFINITY);
 });
+
+test.each([undefined, 'false', '1', 'TRUE', ' true', 'true '])(
+  'gives a client that refuses to delete for ALLOW_DELETES=%j',
+  async (value) => {
+    const { trello } = loadOptions({ ...credentials, ALLOW_DELETES: value }, { maxRequests: 0 });
+
+    await expect(trello.request('DELETE', '/cards/abc')).rejects.toThrow('ALLOW_DELETES');
+  },
+);
+
+test('gives a client that can delete for ALLOW_DELETES=true', async () => {
+  const { trello } = loadOptions({ ...credentials, ALLOW_DELETES: 'true' }, { maxRequests: 0 });
+
+  // Past the refusal, and stopped by the limit.
+  await expect(trello.request('DELETE', '/cards/abc')).rejects.toThrow('Not sent');
+});

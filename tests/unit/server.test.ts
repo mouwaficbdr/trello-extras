@@ -4,12 +4,11 @@ import packageJson from '../../package.json' with { type: 'json' };
 import { loadOptions } from '../../src/config.js';
 import { createServer } from '../../src/server.js';
 
-async function connect(): Promise<Client> {
+async function connect(settings: Record<string, string> = {}): Promise<Client> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'test', version: '0.0.0' });
-  await createServer(loadOptions({ TRELLO_API_KEY: 'key', TRELLO_TOKEN: 'token' })).connect(
-    serverSide,
-  );
+  const options = loadOptions({ TRELLO_API_KEY: 'key', TRELLO_TOKEN: 'token', ...settings });
+  await createServer(options).connect(serverSide);
   await client.connect(clientSide);
   return client;
 }
@@ -58,4 +57,24 @@ test('describes every tool to the client', async () => {
       openWorldHint: expect.any(Boolean),
     });
   }
+});
+
+test('adds the deletion tool only on request', async () => {
+  const names = async (settings?: Record<string, string>) =>
+    (await (await connect(settings)).listTools()).tools.map(({ name }) => name);
+  const usual = await names();
+
+  expect(usual).not.toContain('delete_item');
+  expect(await names({ ALLOW_DELETES: 'true' })).toEqual([...usual, 'delete_item']);
+});
+
+test('describes the deletion tool as destructive', async () => {
+  const { tools } = await (await connect({ ALLOW_DELETES: 'true' })).listTools();
+
+  expect(tools.find(({ name }) => name === 'delete_item')?.annotations).toEqual({
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: true,
+  });
 });

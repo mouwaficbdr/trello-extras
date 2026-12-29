@@ -65,6 +65,21 @@ export interface FakeChecklist {
   id: string;
   name: string;
   idCard: string;
+  checkItems?: { id: string; name: string }[];
+}
+
+export interface FakeAction {
+  id: string;
+  type: string;
+  data: { text?: string; card?: { id: string; name: string; shortLink: string } };
+  memberCreator?: FakeMember;
+}
+
+export interface FakeLabel {
+  id: string;
+  name: string | null;
+  color: string | null;
+  idBoard: string;
 }
 
 export type FakeField = { id: string; type: string } & Record<string, unknown>;
@@ -94,7 +109,7 @@ const ROUTES: {
     path: /^\/cards\/(\w+)$/,
     query: [
       ...['fields', 'members', 'member_fields', 'board', 'board_fields'],
-      ...['attachments', 'attachment_fields', 'list'],
+      ...['attachments', 'attachment_fields', 'list', 'checklists', 'checklist_fields'],
     ],
   },
   {
@@ -128,13 +143,32 @@ const ROUTES: {
     body: ['value', 'idValue'],
   },
   { method: 'GET', path: /^\/boards\/(\w+)\/customFields$/, query: [] },
-  { method: 'GET', path: /^\/checklists\/([0-9a-f]{24})$/, query: ['fields', 'checkItems'] },
+  {
+    method: 'GET',
+    path: /^\/checklists\/([0-9a-f]{24})$/,
+    query: ['fields', 'checkItems', 'cards', 'card_fields'],
+  },
   {
     method: 'POST',
     path: /^\/checklists$/,
     query: [],
     body: ['idCard', 'idChecklistSource', 'name'],
     required: ['idCard'],
+  },
+  { method: 'DELETE', path: /^\/checklists\/([0-9a-f]{24})$/, query: [] },
+  {
+    method: 'GET',
+    path: /^\/actions\/([0-9a-f]{24})$/,
+    query: ['fields', 'memberCreator', 'memberCreator_fields', 'member', 'display'],
+  },
+  { method: 'DELETE', path: /^\/actions\/([0-9a-f]{24})$/, query: [] },
+  { method: 'GET', path: /^\/labels\/([0-9a-f]{24})$/, query: ['fields'] },
+  { method: 'DELETE', path: /^\/labels\/([0-9a-f]{24})$/, query: [] },
+  { method: 'DELETE', path: /^\/cards\/([0-9a-f]{24})$/, query: [] },
+  {
+    method: 'DELETE',
+    path: /^\/cards\/([0-9a-f]{24})\/(?:attachments|checkItem)\/([0-9a-f]{24})$/,
+    query: [],
   },
   { method: 'POST', path: /^\/cards\/(\w+)\/idMembers$/, query: ['value'] },
   { method: 'DELETE', path: /^\/cards\/(\w+)\/idMembers\/(\w+)$/, query: [] },
@@ -230,6 +264,8 @@ export class FakeTrello {
   readonly notifications: FakeNotification[] = [];
   readonly customFields = new Map<string, FakeField[]>();
   readonly checklists: FakeChecklist[] = [];
+  readonly actions: FakeAction[] = [];
+  readonly labels: FakeLabel[] = [];
   /** The answer to each download, by path. */
   readonly files = new Map<string, () => Response>();
   /** Turns off some effects of a write that Trello accepts. */
@@ -250,7 +286,7 @@ export class FakeTrello {
     this.#hooks.set(call, run);
   }
 
-  client(options: { maxRequests?: number } = {}): TrelloClient {
+  client(options: { maxRequests?: number; allowDeletes?: boolean } = {}): TrelloClient {
     return new TrelloClient({
       apiKey: 'fake-api-key',
       token: 'fake-token',
@@ -272,6 +308,21 @@ export class FakeTrello {
         const search = new URLSearchParams(query).toString();
         return `${method} ${path}${search === '' ? '' : `?${search}`}${body ? ` ${JSON.stringify(body)}` : ''}`;
       });
+  }
+
+  #delete(id: string): Response {
+    const holders: { id: string }[][] = [
+      ...[this.cards, this.checklists, this.actions, this.labels],
+      ...this.cards.map((card) => card.attachments ?? []),
+      ...this.checklists.map((checklist) => checklist.checkItems ?? []),
+    ];
+    for (const items of holders) {
+      const index = items.findIndex((item) => item.id === id);
+      if (index === -1) continue;
+      items.splice(index, 1);
+      return Response.json({});
+    }
+    return notFound();
   }
 
   #serve(url: string, init: RequestInit): Response {
@@ -324,6 +375,9 @@ export class FakeTrello {
     if (method === 'GET' && path.endsWith('/members')) return found(this.boards.get(first));
     if (path.endsWith('/customFields')) return found(this.customFields.get(first));
     if (path.startsWith('/boards/')) return this.#answerBoard(method, path, first, second, query);
+    if (method === 'DELETE' && !path.includes('/idMembers/')) return this.#delete(second || first);
+    if (path.startsWith('/actions/')) return found(this.actions.find(({ id }) => id === first));
+    if (path.startsWith('/labels/')) return found(this.labels.find(({ id }) => id === first));
     if (path.startsWith('/checklists')) return this.#checklist(method, first, parameters);
     if (path === '/cards') return this.#copy(parameters);
 
@@ -516,7 +570,11 @@ export class FakeTrello {
   #checklist(method: string, idChecklist: string, body: Record<string, unknown>): Response {
     const source = this.checklists.find(({ id }) => id === (idChecklist || body.idChecklistSource));
     if (source === undefined) return notFound();
-    if (method === 'GET') return Response.json(source);
+    if (method === 'GET') {
+      const holders = this.cards.filter((card) => card.id === source.idCard);
+      const cards = holders.map((card) => this.#show(card, {}));
+      return Response.json({ ...source, ...(body.cards === 'all' && { cards }) });
+    }
     const card = this.cards.find(({ id }) => id === body.idCard);
     if (card === undefined) return new Response('invalid value for idCard', { status: 400 });
     const copy = {
@@ -551,6 +609,9 @@ export class FakeTrello {
       }),
       ...(query.list === 'true' && { list: this.lists.find((list) => list.id === card.idList) }),
       ...(query.attachments === 'true' && { attachments: card.attachments ?? [] }),
+      ...(query.checklists === 'all' && {
+        checklists: this.checklists.filter(({ idCard }) => idCard === card.id),
+      }),
       ...(query.members === 'true' && {
         members: card.idMembers.map((member) => people.find((person) => person.id === member)),
       }),
