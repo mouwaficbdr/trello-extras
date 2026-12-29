@@ -3,6 +3,7 @@ import { TrelloError } from './errors.js';
 /** Each kind of identifier, with its label in messages and its type in an ARI. */
 const KINDS = {
   action: { label: 'an action', ariType: 'action' },
+  attachment: { label: 'an attachment', ariType: 'attachment' },
   board: { label: 'a board', ariType: 'board' },
   card: { label: 'a card', ariType: 'card' },
   checkItem: { label: 'a checklist item', ariType: 'check-item' },
