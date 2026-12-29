@@ -49,6 +49,11 @@ export async function settle<T>(step: () => T | Promise<T>): Promise<Outcome<T>>
   }
 }
 
+/** The references without repeats, so that nothing is done twice. */
+export function unique(references: readonly string[]): string[] {
+  return [...new Set(references.map((reference) => reference.trim()))];
+}
+
 /** Like Promise.all over a map, with few enough requests at a time. Keeps the order. */
 export async function mapConcurrently<T, R>(
   items: readonly T[],

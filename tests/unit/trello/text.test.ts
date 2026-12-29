@@ -16,3 +16,7 @@ it('keeps joined emoji and accents', () => {
 it('cuts a long text between characters', () => {
   expect(inline('😀'.repeat(81))).toBe(`${'😀'.repeat(80)}...`);
 });
+
+it('cuts at another length when asked to', () => {
+  expect(inline('abcdef', 3)).toBe('abc...');
+});

@@ -3,7 +3,7 @@ import * as z from 'zod'; // `{ z }` would add every zod locale to the Worker bu
 import type { TrelloClient } from '../trello/client.js';
 import { TrelloError } from '../trello/errors.js';
 import { parseId } from '../trello/ids.js';
-import { describeMembers, isMemberId, type Member, matchMembers } from '../trello/members.js';
+import { describeMembers, isMe, isMemberId, type Member, matchMembers } from '../trello/members.js';
 import { path } from '../trello/path.js';
 import { inline } from '../trello/text.js';
 import {
@@ -14,6 +14,7 @@ import {
   type Outcome,
   report,
   settle,
+  unique,
 } from './batch.js';
 import { toolInput } from './input.js';
 
@@ -332,12 +333,4 @@ function describe(
     );
   }
   return parts.length > 0 ? `${label}: ${parts.join('; ')}` : undefined;
-}
-
-function isMe(reference: string): boolean {
-  return reference.trim().toLowerCase() === 'me';
-}
-
-function unique(references: readonly string[]): string[] {
-  return [...new Set(references.map((reference) => reference.trim()))];
 }
