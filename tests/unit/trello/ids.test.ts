@@ -4,6 +4,7 @@ import { parseId } from '../../../src/trello/ids.js';
 
 const WORKSPACE = '5abbe4b7ddc1b351ef961400';
 const ID = '5abbe4b7ddc1b351ef961414';
+const CARD = '5abbe4b7ddc1b351ef961428';
 
 function failure(run: () => unknown): TrelloError {
   try {
@@ -18,6 +19,7 @@ function failure(run: () => unknown): TrelloError {
 describe('parseId with an ARI from the official connector', () => {
   it.each([
     ['action', `ari:cloud:trello::action/${ID}`],
+    ['attachment', `ari:cloud:trello::attachment/card/workspace/${WORKSPACE}/${CARD}/${ID}`],
     ['board', `ari:cloud:trello::board/workspace/${WORKSPACE}/${ID}`],
     ['card', `ari:cloud:trello::card/workspace/${WORKSPACE}/${ID}`],
     ['checkItem', `ari:cloud:trello::check-item/workspace/${WORKSPACE}/${ID}`],
@@ -44,8 +46,24 @@ describe('parseId with an ARI from the official connector', () => {
     `ari:cloud:trello::card/workspace/${WORKSPACE}`,
     `ari:cloud:trello::card/workspace/${WORKSPACE}/`,
     `ari:cloud:trello::card/board/${WORKSPACE}/${ID}`,
+    `ari:cloud:trello::card/card/workspace/${WORKSPACE}/${CARD}/${ID}`,
   ])('does not mistake another ID for the card ID in %s', (ari) => {
     expect(failure(() => parseId('card', ari)).kind).toBe('invalid_input');
+  });
+
+  it.each([
+    `ari:cloud:trello::attachment/workspace/${WORKSPACE}/${CARD}/${ID}`,
+    `ari:cloud:trello::attachment/card/workspace/${WORKSPACE}/${ID}`,
+    `ari:cloud:trello::attachment/card/workspace/${WORKSPACE}/${CARD}/`,
+    `ari:cloud:trello::attachment/card/workspace/${WORKSPACE}/${CARD}/${ID}/..`,
+  ])('does not mistake another ID for the attachment ID in %s', (ari) => {
+    expect(failure(() => parseId('attachment', ari)).kind).toBe('invalid_input');
+  });
+
+  it('names the kind of an attachment ARI given for a card', () => {
+    const ari = `ari:cloud:trello::attachment/card/workspace/${WORKSPACE}/${CARD}/${ID}`;
+
+    expect(failure(() => parseId('card', ari)).message).toContain('is an attachment');
   });
 
   it('rejects an ARI from another Atlassian product', () => {
