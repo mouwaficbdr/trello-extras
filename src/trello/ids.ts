@@ -21,6 +21,12 @@ export type IdKind = keyof typeof KINDS;
 const RAW_ID = /^[0-9a-f]{24}$/i;
 const SHORT_LINK = /^[0-9A-Za-z]{8}$/;
 const ARI_PREFIX = 'ari:cloud:trello::';
+/**
+ * <type>/<id> or <type>/workspace/<workspaceId>/<id>. An attachment also names
+ * its card: attachment/card/workspace/<workspaceId>/<cardId>/<id>.
+ */
+const ARI_PATH =
+  /^([^/]+)\/(?:workspace\/[^/]+\/|(?<=^attachment\/)card\/workspace\/[^/]+\/[^/]+\/)?([^/]+)$/;
 const TRELLO_URL = /^(?:https?:\/\/)?(?:www\.)?trello\.com\/([bc])\/([0-9A-Za-z]{8})(?:[/?#].*)?$/;
 const QUOTED_LENGTH = 60;
 
@@ -47,12 +53,8 @@ export function parseId(kind: IdKind, input: string): string {
 }
 
 function parseAri(kind: IdKind, value: string): string {
-  const segments = value.slice(ARI_PREFIX.length).split('/');
-  const type = segments[0] ?? '';
-  // Either <type>/<id> or <type>/workspace/<workspaceId>/<id>.
-  const inWorkspace = segments.length === 4 && segments[1] === 'workspace';
-  const id = (inWorkspace ? segments[3] : segments[1]) ?? '';
-  if (!(inWorkspace || segments.length === 2) || !RAW_ID.test(id)) throw unreadable(kind, value);
+  const [, type = '', id = ''] = ARI_PATH.exec(value.slice(ARI_PREFIX.length)) ?? [];
+  if (!RAW_ID.test(id)) throw unreadable(kind, value);
   if (type !== KINDS[kind].ariType) {
     const found = Object.values(KINDS).find((known) => known.ariType === type);
     throw found ? wrongKind(kind, found.label, value) : unreadable(kind, value);
