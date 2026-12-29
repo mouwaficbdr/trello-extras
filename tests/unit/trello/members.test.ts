@@ -104,3 +104,11 @@ describe('describeMembers', () => {
     expect(text.length).toBeLessThan(100);
   });
 });
+
+it('uses the username of someone who has no full name', () => {
+  const nameless = { id: 'e'.repeat(24), fullName: null, username: 'ghost' };
+
+  expect(matchMembers('ghost', [ALICE, nameless])).toEqual([nameless]);
+  expect(matchMembers('alice', [ALICE, nameless])).toEqual([ALICE]);
+  expect(describeMembers([nameless])).toBe('ghost (@ghost)');
+});

@@ -4,7 +4,8 @@ import { inline } from './text.js';
 
 export interface Member {
   id: string;
-  fullName: string;
+  /** Trello may leave it out. Use `nameOf` to show it. */
+  fullName: string | null;
   username: string;
 }
 
@@ -13,6 +14,10 @@ const MAX_LISTED = 20;
 /** Whether the reference is the account itself. */
 export function isMe(reference: string): boolean {
   return reference.trim().toLowerCase() === 'me';
+}
+
+export function nameOf(member: Member): string {
+  return inline(member.fullName || member.username);
 }
 
 /** Whether the reference is an ID or an ARI, which needs no list of people to be read. */
@@ -40,7 +45,9 @@ export function matchMembers(reference: string, candidates: readonly Member[]): 
 
   const spoken = words(reference);
   if (spoken.length === 0) return [];
-  const named = candidates.filter((member) => isSaidIn(spoken, words(member.fullName)));
+  const named = candidates.filter((member) =>
+    isSaidIn(spoken, words(member.fullName || member.username)),
+  );
   const owner = candidates.find((member) => member.username.toLowerCase() === username);
   if (owner === undefined) return named;
 
@@ -55,7 +62,7 @@ export function describeMembers(
 ): string {
   const listed = members.slice(0, MAX_LISTED).map((member) => {
     const about = [`@${inline(member.username)}`, ...(detail ? [detail(member)] : [])];
-    return `${inline(member.fullName)} (${about.join(', ')})`;
+    return `${nameOf(member)} (${about.join(', ')})`;
   });
   const hidden = members.length - MAX_LISTED;
   return hidden > 0 ? `${listed.join(', ')} and ${hidden} more` : listed.join(', ');
