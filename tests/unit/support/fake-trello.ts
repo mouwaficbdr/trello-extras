@@ -603,11 +603,11 @@ export class FakeTrello {
       id: card.id,
       ...Object.fromEntries(fields.map((field) => [field, all[field]])),
       ...(query.board === 'true' && {
-        board: {
+        board: pick(query.board_fields, {
           id: card.idBoard,
           name: this.boardNames.get(card.idBoard),
           closed: this.boardDetails.get(card.idBoard)?.closed ?? false,
-        },
+        }),
       }),
       ...(query.list === 'true' && { list: this.lists.find((list) => list.id === card.idList) }),
       ...(query.attachments === 'true' && { attachments: card.attachments ?? [] }),
