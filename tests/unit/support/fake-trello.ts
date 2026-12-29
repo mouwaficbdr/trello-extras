@@ -115,7 +115,7 @@ const ROUTES: {
   {
     method: 'PUT',
     path: /^\/cards\/(\w+)$/,
-    query: ['closed'],
+    query: ['closed', 'start', 'due', 'dueComplete'],
     body: ['start', 'due', 'dueComplete', 'cover'],
   },
   {
@@ -507,9 +507,13 @@ export class FakeTrello {
 
   #update(card: FakeCard, query: Record<string, string>, body: Record<string, unknown>): Response {
     if (query.closed !== undefined) card.closed = query.closed === 'true';
-    const { cover, ...dates } = body;
-    for (const [name, value] of Object.entries(dates)) {
-      if (!this.ignored.has(name as 'due')) Object.assign(card, { [name]: value });
+    const { cover } = body;
+    for (const name of ['start', 'due', 'dueComplete'] as const) {
+      const value = query[name] ?? body[name];
+      // Trello skips a null in a JSON body, and reads "null" in a query.
+      if (value === undefined || value === null || this.ignored.has(name)) continue;
+      const read = value === 'null' ? null : value;
+      Object.assign(card, { [name]: name === 'dueComplete' ? String(read) === 'true' : read });
     }
     if (cover !== undefined && !this.ignored.has('cover')) {
       card.cover = { ...NO_COVER, ...(cover === '' ? {} : (cover as Partial<FakeCover>)) };

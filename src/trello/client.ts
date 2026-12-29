@@ -39,7 +39,7 @@ const CHECK_FIRST = 'The change may have been applied. Check in Trello before tr
 export type TrelloMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 export interface TrelloRequestOptions {
-  /** Undefined values are left out. To send null, use the body. */
+  /** Undefined values are left out. */
   query?: Record<string, string | number | boolean | undefined>;
   /** Sent as JSON. */
   body?: unknown;

@@ -183,8 +183,8 @@ async function setDates(
     const card = await trello.request<DatedCard>(
       'PUT',
       path`/cards/${parseId('card', reference)}`,
-      // In the body, because a query cannot hold null.
-      { body: { start, due, dueComplete } },
+      // In the query, because Trello skips a null in a JSON body.
+      { query: { start: orNull(start), due: orNull(due), dueComplete } },
     );
     const now = [
       { asked: start, isSet: isSameMinute(start, card.start), shown: describeDate('start', card) },
@@ -206,6 +206,11 @@ async function setDates(
     cards.map((card) => `${labelOf(card)}: ${card.now}`),
     failures,
   );
+}
+
+/** Trello clears a date when a query holds this word. */
+function orNull(date: string | null | undefined): string | undefined {
+  return date === null ? 'null' : date;
 }
 
 function isSameMinute(asked: string | null | undefined, now: string | null): boolean {

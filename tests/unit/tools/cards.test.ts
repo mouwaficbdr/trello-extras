@@ -85,9 +85,27 @@ describe('set_card_dates', () => {
 
     const { text } = await call('set_card_dates', { cards: ['card0001'], due: null });
 
-    expect(trello.writes).toEqual(['PUT /cards/card0001 {"due":null}']);
+    expect(trello.writes).toEqual(['PUT /cards/card0001?due=null']);
     expect(card).toMatchObject({ due: null, start: '2027-01-01T12:00:00.000Z' });
     expect(text).toBe('- "Login" (https://trello.com/c/card0001): no due date');
+  });
+
+  it('removes a date and sets the rest', async () => {
+    const card = addCard(1, 'Login');
+
+    const { isError } = await call('set_card_dates', {
+      cards: ['card0001'],
+      start: null,
+      due: '2027-03-05T17:00:00+01:00',
+      due_complete: false,
+    });
+
+    expect(isError).toBe(false);
+    expect(card).toMatchObject({
+      start: null,
+      due: '2027-03-05T16:00:00.000Z',
+      dueComplete: false,
+    });
   });
 
   it.each([
